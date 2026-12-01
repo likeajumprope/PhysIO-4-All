@@ -112,11 +112,12 @@ settings consistent while varying the physiological regressors:
 | Model | Physiological regressors |
 | --- | --- |
 | `model-001` | RETROICOR + HRV + RVT (default) |
-| `model-002` | aCompCor: four PCs + mean from each of WM and CSF |
-| `model-003` | aCompCor: PCs exceeding 50% variance + mean from each tissue |
+| `model-002` | aCompCor (CONN-style): four PCs + mean from each of WM and CSF |
+| `model-003` | aCompCor (fMRIPrep Style): PCs exceeding 50% variance + mean from each tissue |
 | `model-004` | RETROICOR |
 | `model-005` | RETROICOR + RVT |
 | `model-006` | RETROICOR + HRV |
+| `model-007` | RETROICOR + HRV + RVT + CONN-style aCompCor (same tissue regressors as model-002) |
 
 All models retain six motion regressors. Motion censoring is off by default;
 set `model.physio.movementCensoringEnabled = true` in a configuration to enable
@@ -132,6 +133,12 @@ maps are already on the functional grid. Both paths work without recordings.
 Review those masks before interpreting results, especially for partial
 brain coverage. See [model settings and references](models/README.md) for
 the CONN/fMRIPrep connections and the differences from those pipelines.
+
+Use `Model="model-007"` to combine the full recording model with CONN-style
+aCompCor. It requires physiological recordings and tissue masks, with motion
+included once. Its default F-maps test `Recordings` conditional on aCompCor
+and `Noise Rois` conditional on recordings. See the
+[nested comparison details](models/README.md#combined-recordings-and-acompcor).
 
 The four MATLAB config files can be selected independently. Specifying only
 `Model` uses the default preprocessing, GLM, and assessment presets.

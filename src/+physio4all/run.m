@@ -124,7 +124,7 @@ if plan.required(2)
     physioSignature.respiration = physio4all.input_signature(runInfo.respirationFile, runInfo.datasetRoot);
     physioSignature.timing = physio4all.input_signature(runInfo.scanTimingFile, runInfo.datasetRoot);
     physioSignature.preprocessing = physio4all.input_signature(preprocessOutputs.checkpointFile);
-    if example.physio.method == "acompcor"
+    if ismember(example.physio.method, ["acompcor", "recordings+acompcor"])
         % Replacing the anatomical inputs also invalidates a cached PCA fit.
         anatomy = preprocessOutputs.anatomy;
         physioSignature.transform = physio4all.input_signature(anatomy.transformFile);

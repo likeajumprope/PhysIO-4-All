@@ -113,12 +113,14 @@ if ~settings.includeHrv
     matlabbatch{1}.spm.tools.physio.model.hrv = struct('no', struct([]));
 end
 
-if settings.method == "acompcor"
+if ismember(settings.method, ["acompcor", "recordings+acompcor"])
     batch = matlabbatch{1}.spm.tools.physio;
-    batch.log_files.cardiac = {''};
-    batch.log_files.respiration = {''};
-    batch.log_files.scan_timing = {''};
-    batch.scan_timing.sync = struct('nominal', struct([]));
+    if settings.method == "acompcor"
+        batch.log_files.cardiac = {''};
+        batch.log_files.respiration = {''};
+        batch.log_files.scan_timing = {''};
+        batch.scan_timing.sync = struct('nominal', struct([]));
+    end
     % Smoothing would mix signals across tissue boundaries before PCA.
     noise.fmri_files = cellstr(preprocessOutputs.realignedBoldFile);
     noise.roi_files = cellstr(preprocessOutputs.noiseRoiFiles(:));

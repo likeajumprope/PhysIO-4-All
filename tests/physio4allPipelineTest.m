@@ -283,6 +283,70 @@ classdef physio4allPipelineTest < matlab.unittest.TestCase
             testCase.verifyEqual(configured.assessment.tsnrContrastNames, model.defaultContrasts);
         end
 
+        function testCombinedModelRetainsBothInputs(testCase)
+            fixture = testCase.createDatasetFixture();
+            example = physio4all.configure_model(fixture.Example, ...
+                physio4all.get_model(fixture.Example, "model-007"));
+            runInfo = physio4all.resolve_files( ...
+                example, "sub-46", 1, fixture.DataRoot);
+            preprocessing = struct( ...
+                motionFile=fullfile(fixture.Root, "rp_bold.txt"), ...
+                realignedBoldFile=runInfo.boldFile, ...
+                noiseRoiFiles=["wm.nii"; "csf.nii"]);
+
+            batch = physio4all.build_physio_batch( ...
+                runInfo, preprocessing, example, fixture.Root);
+            physio = batch{1}.spm.tools.physio;
+
+            testCase.verifyEqual(physio.log_files.cardiac, cellstr(runInfo.cardiacFile));
+            testCase.verifyEqual(physio.log_files.respiration, cellstr(runInfo.respirationFile));
+            testCase.verifyTrue(isfield(physio.scan_timing.sync, 'scan_timing_log'));
+            testCase.verifyTrue(isfield(physio.model.retroicor, 'yes'));
+            testCase.verifyTrue(isfield(physio.model.hrv, 'yes'));
+            testCase.verifyTrue(isfield(physio.model.rvt, 'yes'));
+            testCase.verifyEqual(physio.model.noise_rois.yes.n_components, [4 4]);
+            testCase.verifyEqual(physio.model.noise_rois.yes.fmri_files, ...
+                cellstr(runInfo.boldFile));
+            testCase.verifyEqual(physio.model.movement.yes.order, 6);
+            testCase.verifyEqual(example.assessment.tsnrContrastNames, ...
+                ["Recordings", "Noise Rois"]);
+        end
+
+        function testCombinedModelRequiresRecordings(testCase)
+            fixture = testCase.createDatasetFixture();
+            example = physio4all.configure_model(fixture.Example, ...
+                physio4all.get_model(fixture.Example, "model-007"));
+            delete(fullfile(fixture.DataRoot, "openneuro", "ds004808", ...
+                "sub-46", "physio", "Physio_fixture_sess1_PULS.log"));
+
+            testCase.verifyError(@() physio4all.resolve_files( ...
+                example, "sub-46", 1, fixture.DataRoot), ...
+                'physio4all:FileSelection');
+        end
+
+        function testAcompcorStillWorksWithoutRecordings(testCase)
+            fixture = testCase.createDatasetFixture();
+            example = physio4all.configure_model(fixture.Example, ...
+                physio4all.get_model(fixture.Example, "model-002"));
+            rmdir(fullfile(fixture.DataRoot, "openneuro", "ds004808", ...
+                "sub-46", "physio"), 's');
+            runInfo = physio4all.resolve_files( ...
+                example, "sub-46", 1, fixture.DataRoot);
+            preprocessing = struct( ...
+                motionFile=fullfile(fixture.Root, "rp_bold.txt"), ...
+                realignedBoldFile=runInfo.boldFile, ...
+                noiseRoiFiles=["wm.nii"; "csf.nii"]);
+
+            batch = physio4all.build_physio_batch( ...
+                runInfo, preprocessing, example, fixture.Root);
+            physio = batch{1}.spm.tools.physio;
+
+            testCase.verifyEqual(physio.log_files.cardiac, {''});
+            testCase.verifyTrue(isfield(physio.scan_timing.sync, 'nominal'));
+            testCase.verifyTrue(isfield(physio.model.retroicor, 'no'));
+            testCase.verifyTrue(isfield(physio.model.noise_rois, 'yes'));
+        end
+
         function testInvalidModelIDIsRejected(testCase)
             example = physio4all.get_example("brainhack23");
 

@@ -4,7 +4,7 @@ Each model specifies PhysIO regressors and suggests contrast names for
 assessment. The `Preproc`, `GLM`, and `Assess` presets configure the
 other stages. Acquisition details and file discovery live under `examples/`.
 
-Select a model with `physio4all_run(..., Model="model-002")`. All six models
+Select a model with `physio4all_run(..., Model="model-002")`. All seven models
 use the same six motion parameters with motion censoring disabled, 3 mm
 GLM smoothing, 128 s SPM high-pass filter, and AR(1) serial correlations.
 There is no global-signal regression. These are nuisance-only assessment
@@ -18,6 +18,7 @@ GLMs; they do not include a task design or implement connectivity analysis.
 | model-004 | yes | no | no | no |
 | model-005 | yes | no | yes | no |
 | model-006 | yes | yes | no | no |
+| model-007 | yes | yes | yes | 4 PCs + mean, separately in WM and CSF |
 
 The RETROICOR models use cardiac order 3, respiratory order 4, and interaction
 order 1. HRV and RVT use zero response-function delay. RVT uses the Hilbert method.
@@ -25,7 +26,7 @@ order 1. HRV and RVT use zero response-function delay. RVT uses the Hilbert meth
 ## Optional motion censoring
 
 `model.physio.movementCensoringEnabled = false` in model-001 is inherited by
-all six models. This maps to PhysIO's `censoring_method='none'` and retains
+all seven models. This maps to PhysIO's `censoring_method='none'` and retains
 the six motion regressors. Set it to `true` in a model configuration to use
 `movementCensoringMethod` and `movementCensoringThreshold` (currently
 `"MAXVAL"` and `[3 Inf]`).
@@ -113,6 +114,33 @@ regressors. Their comparison used shuffled additional regressors to balance
 degrees of freedom and 6 mm smoothing in the tSNR analysis. Neither model-002
 nor model-003 is a replication of that complete protocol. Later preprint
 revisions exist; these method details are explicitly tied to the 2023 text.
+
+## Combined recordings and aCompCor
+
+`model-007` combines the full recording-based model (`model-001`) with the
+CONN-style aCompCor model (`model-002`). It uses the same tissue masks,
+unsmoothed BOLD, and four PCs plus mean per tissue as model-002. The six
+motion regressors are included once. With the default orders and delays,
+the model has 36 nuisance columns: 18 RETROICOR, one HRV, one RVT, ten
+tissue regressors, and six motion regressors (before checking design rank).
+Physiological recordings are required; the model does not fall back to
+aCompCor when logs are missing.
+
+The default assessment exports two conditional F-tests from the combined GLM:
+
+* `Recordings`: RETROICOR + HRV + RVT jointly, conditional on aCompCor and
+  motion. This tests the added recording block relative to model-002.
+* `Noise Rois`: all ten tissue regressors, conditional on recordings and
+  motion. This tests the added aCompCor block relative to model-001.
+
+PhysIO's `All Phys` contrast includes both recordings and noise ROIs; it is
+not the recording-only test. The accompanying tSNR maps retain PhysIO's
+contrast-specific reconstruction and raw reference convention; they are not
+refitted reduced-versus-full model comparisons. Interpret the conditional
+F-tests using the full model's covariance estimate and residual degrees of
+freedom, with identical inputs and preprocessing. Quick checks synchronize
+recordings to the full acquisition before selecting the first N rows, then
+extract tissue and motion regressors from the same N-volume excerpt.
 
 ## Running and comparing
 
