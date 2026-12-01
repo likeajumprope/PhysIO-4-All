@@ -91,8 +91,7 @@ matlabbatch{1}.spm.tools.physio.model.movement.yes.order = ...
     settings.movementOrder;
 matlabbatch{1}.spm.tools.physio.model.movement.yes.censoring_method = ...
     char(settings.movementCensoringMethod);
-if isfield(settings, "movementCensoringEnabled") && ...
-        ~settings.movementCensoringEnabled
+if ~settings.movementCensoringEnabled
     matlabbatch{1}.spm.tools.physio.model.movement.yes.censoring_method = 'none';
 end
 matlabbatch{1}.spm.tools.physio.model.movement.yes.censoring_threshold = ...
@@ -104,26 +103,22 @@ matlabbatch{1}.spm.tools.physio.verbose.fig_output_file = ...
     'physio.fig';
 matlabbatch{1}.spm.tools.physio.verbose.use_tabs = false;
 
-% Defaults preserve older configurations that predate explicit switches.
-if isfield(settings, "includeRetroicor") && ~settings.includeRetroicor
+if ~settings.includeRetroicor
     matlabbatch{1}.spm.tools.physio.model.retroicor = struct('no', struct([]));
 end
-if isfield(settings, "includeRvt") && ~settings.includeRvt
+if ~settings.includeRvt
     matlabbatch{1}.spm.tools.physio.model.rvt = struct('no', struct([]));
 end
-if isfield(settings, "includeHrv") && ~settings.includeHrv
+if ~settings.includeHrv
     matlabbatch{1}.spm.tools.physio.model.hrv = struct('no', struct([]));
 end
 
-if physio4all.uses_acompcor(settings)
+if settings.method == "acompcor"
     batch = matlabbatch{1}.spm.tools.physio;
     batch.log_files.cardiac = {''};
     batch.log_files.respiration = {''};
     batch.log_files.scan_timing = {''};
     batch.scan_timing.sync = struct('nominal', struct([]));
-    batch.model.retroicor = struct('no', struct([]));
-    batch.model.rvt = struct('no', struct([]));
-    batch.model.hrv = struct('no', struct([]));
     % Smoothing would mix signals across tissue boundaries before PCA.
     noise.fmri_files = cellstr(preprocessOutputs.realignedBoldFile);
     noise.roi_files = cellstr(preprocessOutputs.noiseRoiFiles(:));

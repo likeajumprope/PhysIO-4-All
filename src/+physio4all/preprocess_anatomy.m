@@ -92,12 +92,11 @@ end
 end
 
 function anatomy = registerT1(anatomy, preprocessing, overwrite)
-anatomy.biasCorrectedT1 = anatomy.biasCorrectedFile;
 % BOLD realignment only registers volumes within a run. Estimate the
 % between-modality transform from the whole bias-corrected T1. spm_coreg
 % returns parameters without modifying the shared anatomical headers.
 estimate = spm_get_defaults('coreg.estimate');
-registration.t1 = physio4all.input_signature(anatomy.biasCorrectedT1);
+registration.t1 = physio4all.input_signature(anatomy.biasCorrectedFile);
 registration.reference = physio4all.input_signature(preprocessing.meanBoldFile);
 registration.settings = estimate;
 coregFolder = fullfile(preprocessing.outputFolder, "coreg");
@@ -108,7 +107,7 @@ anatomy.transformFile = fullfile(coregFolder, physio4all.cache_key(registration)
 if isfile(anatomy.transformFile) && ~overwrite
     fprintf('Reusing T1w-to-mean-BOLD transform: %s\n', anatomy.transformFile);
 else
-    parameters = spm_coreg(char(preprocessing.meanBoldFile), char(anatomy.biasCorrectedT1), estimate);
+    parameters = spm_coreg(char(preprocessing.meanBoldFile), char(anatomy.biasCorrectedFile), estimate);
     % SPM estimates reference-to-source parameters. Invert for mapping
     % T1 world coordinates into BOLD world coordinates (see spm_run_coreg).
     t1ToBold = spm_matrix(parameters) \ eye(4);
@@ -122,7 +121,7 @@ anatomy.alignedT1 = replace(anatomy.transformFile, ".mat", "_T1w.nii");
 transform = load(anatomy.transformFile, "t1ToBold");
 anatomy.sourceToBold = transform.t1ToBold;
 if ~isfile(anatomy.alignedT1) || overwrite
-    source = spm_vol(char(anatomy.biasCorrectedT1));
+    source = spm_vol(char(anatomy.biasCorrectedFile));
     source.mat = transform.t1ToBold * source.mat;
     ref = spm_vol(char(preprocessing.meanBoldFile));
     pending = string(tempname(coregFolder)) + ".nii";

@@ -21,10 +21,7 @@ if ~isfolder(assessmentFolder)
     mkdir(assessmentFolder);
 end
 
-[~, modelLabel] = fileparts(glmOutputs.outputFolder);
-if isfield(example, "modelID")
-    modelLabel = example.modelID;
-end
+modelLabel = example.modelID;
 filePrefix = sprintf("%s_run-%02d_%s", ...
     runInfo.subjectID, runInfo.runNumber, modelLabel);
 statMapFolder = fullfile(assessmentFolder, "statistical_maps");

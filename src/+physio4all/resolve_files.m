@@ -41,7 +41,7 @@ if ~isempty(dir(fullfile(anatFolder, subjectID + "*_T1w.nii")))
         anatFolder, ...
         "^" + subjectID + ".*_T1w[.]nii$", "uncompressed T1w image"));
 end
-if ~physio4all.uses_acompcor(example.physio)
+if example.physio.method == "recordings"
     cardiacFile = selectOneFile(physioFolder, ...
         sprintf(example.files.cardiac, runNumber), "cardiac log");
     respirationFile = selectOneFile(physioFolder, ...
@@ -68,7 +68,8 @@ runInfo.boldJsonFile = string(boldJsonFile);
 runInfo.cardiacFile = string(cardiacFile);
 runInfo.respirationFile = string(respirationFile);
 runInfo.scanTimingFile = string(scanTimingFile);
-runInfo.nVolumes = niftiMetadata.ImageSize(4);
+runInfo.fullNVolumes = niftiMetadata.ImageSize(4);
+runInfo.nVolumes = runInfo.fullNVolumes;
 runInfo.repetitionTime = metadata.RepetitionTime;
 runInfo.nSlices = numel(metadata.SliceTiming);
 metadataMultibandFactor = getOptionalField(metadata, ...

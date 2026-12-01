@@ -19,13 +19,8 @@ GLMs; they do not include a task design or implement connectivity analysis.
 | model-005 | yes | no | yes | no |
 | model-006 | yes | yes | no | no |
 
-The original model-001 batch already enabled HRV, despite its description
-mentioning only RETROICOR and RVT. Its physiological orders/delays are
-preserved. Motion censoring is now disabled across all models, and new runs
-use configuration-keyed output folders.
-RETROICOR orders remain cardiac 3, respiratory 4,
-interaction 1; HRV/RVT response-function delays remain zero and RVT uses
-the Hilbert method.
+The RETROICOR models use cardiac order 3, respiratory order 4, and interaction
+order 1. HRV and RVT use zero response-function delay. RVT uses the Hilbert method.
 
 ## Optional motion censoring
 
@@ -33,8 +28,7 @@ the Hilbert method.
 all six models. This maps to PhysIO's `censoring_method='none'` and retains
 the six motion regressors. Set it to `true` in a model configuration to use
 `movementCensoringMethod` and `movementCensoringThreshold` (currently
-`"MAXVAL"` and `[3 Inf]`). Older custom configurations without the switch
-continue to use their configured censoring method.
+`"MAXVAL"` and `[3 Inf]`).
 
 CONN includes outlier/scrubbing regressors in its default denoising pipeline.
 fMRIPrep produces motion-outlier columns for optional downstream use; it
@@ -44,9 +38,8 @@ Even without censoring, physiological component counts and design rank can
 still change residual degrees of freedom. For identical input motion and
 thresholds, censoring would add the same outlier columns to each model.
 
-Changing the censoring setting selects a new PhysIO, GLM, and assessment
-cache in the same derivative root. Both configurations can reuse the same
-preprocessed images.
+To compare censoring on and off, give each variant its own model ID and
+select the same preprocessing preset for both.
 
 ## aCompCor settings in PhysIO
 
@@ -54,10 +47,9 @@ The two variants use PhysIO's `model.noise_rois`. Preprocessing and regressor
 extraction use the images in this order.
 
 1. **Segment the subject T1w or the run's unsmoothed mean EPI.** SPM writes the bias-corrected image and native
-   WM and CSF probability maps (`c2` and `c3`) under the subject's `anat/`
-   derivative. All runs and quick checks using that T1w, tissue template and
-   segmentation settings can share these continuous maps. An EPI-derived
-   segmentation is specific to its source run and volume selection.
+   WM and CSF probability maps (`c2` and `c3`). Runs and quick checks share
+   T1w maps under `anat/seg-T1w/`. Mean-EPI maps live in `seg-meanBOLD/` under
+   the preprocessing folder for that run and volume selection.
 2. **Align anatomy to the run.** BOLD realignment corrects motion within the
    functional series. Preprocessing therefore also estimates one rigid
    transform from the bias-corrected T1w to this run's mean BOLD. It saves the
@@ -153,10 +145,3 @@ rank and residual degrees of freedom. A higher in-sample tSNR alone does not
 establish better physiological specificity, especially when model-003 uses
 a different number of components. Use the same runs and preprocessing for
 all models and account for differing model complexity in the comparison.
-
-The previously processed local examples used older directory names:
-`derivatives/openneuro_ds004645/` and `derivatives/brainhack23_ds004808/`.
-Current canonical IDs are `openneuro_ds004645_fastfmri` and
-`openneuro_ds004808_brainhack23`. Older unkeyed checkpoints are retained as
-historical results. The named layout imports matching BOLD products when the previous hashed
-checkpoint identifies the inputs and preprocessing settings.

@@ -25,11 +25,7 @@ arguments
 end
 
 example = physio4all.get_example(exampleID);
-modelID = string(options.Model);
-if strlength(modelID) == 0
-    modelID = example.defaultModel;
-end
-model = physio4all.get_model(example, modelID);
+model = physio4all.get_model(example, options.Model);
 example = physio4all.configure_model(example, model, options.Preproc, options.GLM, options.Assess);
 if ~isfield(options, "ComputeTsnrGains")
     options.ComputeTsnrGains = example.assessment.computeTsnrGains;
@@ -96,7 +92,6 @@ initializeDependencies(example.repoRoot);
 
 runInfo = physio4all.resolve_files( ...
     example, subjectID, options.Run, dataRoot);
-runInfo.fullNVolumes = runInfo.nVolumes;
 if options.QuickCheck
     runInfo.nVolumes = min(runInfo.fullNVolumes, options.QuickCheckVolumes);
 end
@@ -118,7 +113,6 @@ if plan.required(1)
     preprocessOutputs = physio4all.run_stage(preprocessFolder, example.preprocessing, ...
         preprocInputs, plan.overwrite(1), @(force) physio4all.preprocess( ...
         runInfo, example, workFolder, preprocessFolder, Overwrite=force, ...
-        ImportLegacy=force && ~plan.overwrite(1), ...
         SmoothingFwhm=example.preprocessing.smoothingFwhm));
     source = physio4all.select_anatomy_source(runInfo, preprocessOutputs, example.preprocessing.anatomySource);
     preprocessOutputs.anatomy = physio4all.preprocess_anatomy( ...
@@ -130,7 +124,7 @@ if plan.required(2)
     physioSignature.respiration = physio4all.input_signature(runInfo.respirationFile, runInfo.datasetRoot);
     physioSignature.timing = physio4all.input_signature(runInfo.scanTimingFile, runInfo.datasetRoot);
     physioSignature.preprocessing = physio4all.input_signature(preprocessOutputs.checkpointFile);
-    if physio4all.uses_acompcor(example.physio)
+    if example.physio.method == "acompcor"
         % Replacing the anatomical inputs also invalidates a cached PCA fit.
         anatomy = preprocessOutputs.anatomy;
         physioSignature.transform = physio4all.input_signature(anatomy.transformFile);
@@ -172,8 +166,6 @@ results.paths.dataRoot = string(dataRoot);
 results.paths.workRoot = string(workRoot);
 results.paths.derivativesRoot = string(derivativesRoot);
 results.paths.logFile = logFile;
-results.paths.preprocessingKey = preprocID;
-results.paths.analysisKey = assessmentID;
 results.quickCheck.enabled = options.QuickCheck;
 results.quickCheck.requestedVolumes = options.QuickCheckVolumes;
 results.quickCheck.processedVolumes = runInfo.nVolumes;

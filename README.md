@@ -4,9 +4,6 @@
 
 Repository demonstrating the application of the PhysIO toolbox to a wide range of public fMRI datasets, with an emphasis on OpenNeuro.
 
-The [design history](DESIGN_EVOLUTION.md) traces the BrainHack origins and
-the decisions behind dataset reuse, model comparison, and spatial alignment.
-
 ## Dependencies
 
 This repository depends on upstream copies of:
@@ -114,7 +111,7 @@ settings consistent while varying the physiological regressors:
 
 | Model | Physiological regressors |
 | --- | --- |
-| `model-001` | RETROICOR + HRV + RVT (existing default) |
+| `model-001` | RETROICOR + HRV + RVT (default) |
 | `model-002` | aCompCor: four PCs + mean from each of WM and CSF |
 | `model-003` | aCompCor: PCs exceeding 50% variance + mean from each tissue |
 | `model-004` | RETROICOR |
@@ -136,8 +133,8 @@ Review those masks before interpreting results, especially for partial
 brain coverage. See [model settings and references](models/README.md) for
 the CONN/fMRIPrep connections and the differences from those pipelines.
 
-The four MATLAB config files can be selected independently. Existing calls
-that specify only `Model` use the first preproc, GLM, and assessment presets.
+The four MATLAB config files can be selected independently. Specifying only
+`Model` uses the default preprocessing, GLM, and assessment presets.
 
 | Option | Default preset | Settings |
 | --- | --- | --- |
@@ -187,12 +184,8 @@ recomputes PhysIO plus the GLM, without running assessment. A boundary beyond
 the requested endpoint is rejected. A scalar boundary avoids retaining a
 downstream fit after explicitly regenerating its regressors. Downstream stages check upstream file signatures on resume.
 
-`"none"` means no forced recomputation of completed stages, rather than a
-read-only filesystem mode: missing/incomplete stages can be completed,
-diaries are appended, and assessment can add contrasts to `SPM.mat`.
-The previous prototype's boolean `Overwrite` and `OverwritePreprocessing`
-options are replaced by this single pipeline option. Individual stage
-functions still use internal boolean overwrite controls.
+With `OverwriteFrom="none"`, the pipeline resumes complete stages and fills in
+missing outputs. Diaries append on each run. Assessment can add contrasts to `SPM.mat`.
 
 Unless `Stages` is specified, the pipeline runs preprocessing, PhysIO
 computation, GLM estimation, and assessment.
@@ -223,8 +216,7 @@ of model ID. Each named stage records its settings and input signatures in
 `provenance.json`. Changed upstream inputs trigger a rebuild. Editing the
 settings behind an existing ID reports the changed fields. Choose a new ID
 to keep both versions or use `OverwriteFrom` to replace the old result.
-The first run can copy matching BOLD products from the previous hash-based
-layout after verifying its checkpoint. BOLD input signatures use dataset-relative paths, file sizes, and modification
+BOLD input signatures use dataset-relative paths, file sizes, and modification
 times. Preserve timestamps when copying data. SPM fits and segmentation files
 can contain absolute paths and need to be checked when moving derivatives.
 Schedule one job per subject at a time to share segmentation safely. If a
@@ -240,8 +232,7 @@ and excerpts. Each run caches its own alignment under `preproc/preproc-001/coreg
 Changing a threshold or erosion setting only rebuilds the masks and dependent
 model outputs. Changing the PC count can reuse the masks as well.
 `OverwriteFrom="preprocess"` explicitly rebuilds the anatomy for a
-run. The first run after upgrading creates a subject-level segmentation
-checkpoint. Without a T1w, the cache is specific to the mean BOLD used,
+run. Without a T1w, segmentation is specific to the mean BOLD used,
 including the run and quick-check volume selection. Inspect EPI-derived
 tissue masks carefully where contrast is weak, distorted, or coverage is partial.
 
@@ -303,11 +294,6 @@ The exported files are under the run's `standard_space/<preproc>_<model>_<glm>_<
 
 See [SPM group analysis](https://www.fil.ion.ucl.ac.uk/spm/docs/wikibooks/Group_Analysis/)
 and [a published native-space first-level example](https://doi.org/10.1212/WNL.0000000000200667).
-
-`Stages="fit_glm"` or `Stages="assess_physio"` still ensures prerequisite
-outputs exist, reusing compatible checkpoints. There is no need to skip
-preprocessing manually. Existing results from before signature-based
-caching remain available, but are not automatically trusted for reuse.
 
 Pipeline output is also appended incrementally to a predictable diary:
 
@@ -427,7 +413,6 @@ PhysIO-4-All/
 |-- data/                           Downloaded input datasets (Git-ignored)
 |-- work/                           Disposable processing copies/intermediates (Git-ignored)
 |-- derivatives/                    Durable pipeline outputs (Git-ignored)
-|-- DESIGN_EVOLUTION.md             Origin and refactoring rationale
 |-- physio4all_run.m                Public pipeline entry point
 |-- physio4all_setup.m              Path and dependency setup
 `-- physio4all_download_example_data.m
@@ -441,8 +426,8 @@ or reuse are written under `derivatives/`.
 
 ### Derivative output layout
 
-The layout below is relative to `DerivativesRoot`. Each `<key>` identifies
-the inputs and settings of that particular stage. Quick checks append
+The layout below shows `model-003` with the default stage presets under
+`DerivativesRoot`. Quick checks append
 `_quickcheck-<NNNN>` to the run folder.
 
 ```text

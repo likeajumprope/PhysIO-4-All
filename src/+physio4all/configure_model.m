@@ -13,6 +13,7 @@ example.assessment = physio4all.get_config(example.repoRoot, "assess", assess);
 if isempty(example.assessment.tsnrContrastNames)
     example.assessment.tsnrContrastNames = model.defaultContrasts;
 end
+mustBeMember(model.physio.method, ["recordings", "acompcor"]);
 for field = string(fieldnames(model.physio))'
     example.physio.(field) = model.physio.(field);
 end

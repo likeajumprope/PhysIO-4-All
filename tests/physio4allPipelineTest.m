@@ -21,7 +21,7 @@ classdef physio4allPipelineTest < matlab.unittest.TestCase
         function testSegmentationPrefersT1AndFallsBackToRunMean(testCase)
             % A dataset without anatomy must use the unsmoothed run mean.
             fixture = testCase.createDatasetFixture();
-            example = physio4all.get_example("brainhack23");
+            example = fixture.Example;
             run = physio4all.resolve_files(example, "sub-46", 1, fixture.DataRoot);
             images = struct(meanBoldFile="mean.nii", glmBoldFile="smoothed.nii");
             testCase.verifyEqual(physio4all.select_anatomy_source(run, images), ...
@@ -125,7 +125,7 @@ classdef physio4allPipelineTest < matlab.unittest.TestCase
 
         function testResolveFilesReadsMetadata(testCase)
             fixture = testCase.createDatasetFixture();
-            example = physio4all.get_example("brainhack23");
+            example = fixture.Example;
             example.physio = rmfield(example.physio, "nSlices");
 
             runInfo = physio4all.resolve_files( ...
@@ -143,7 +143,7 @@ classdef physio4allPipelineTest < matlab.unittest.TestCase
 
         function testBrainhackExampleUsesPhysioSliceWorkaround(testCase)
             fixture = testCase.createDatasetFixture();
-            example = physio4all.get_example("brainhack23");
+            example = fixture.Example;
 
             runInfo = physio4all.resolve_files( ...
                 example, "sub-46", 1, fixture.DataRoot);
@@ -181,9 +181,7 @@ classdef physio4allPipelineTest < matlab.unittest.TestCase
 
         function testBatchBuildersReturnExpectedModules(testCase)
             fixture = testCase.createDatasetFixture();
-            example = physio4all.get_example("brainhack23");
-            model = physio4all.get_model(example, example.defaultModel);
-            example = physio4all.configure_model(example, model);
+            example = fixture.Example;
             runInfo = physio4all.resolve_files( ...
                 example, "sub-46", 1, fixture.DataRoot);
             preprocessing = struct( ...
@@ -226,10 +224,9 @@ classdef physio4allPipelineTest < matlab.unittest.TestCase
 
         function testPreprocessingPromotesAndReusesCheckpoint(testCase)
             fixture = testCase.createDatasetFixture();
-            example = physio4all.get_example("brainhack23");
+            example = fixture.Example;
             runInfo = physio4all.resolve_files( ...
                 example, "sub-46", 1, fixture.DataRoot);
-            example = physio4all.configure_model(example, physio4all.get_model(example, example.defaultModel));
             workFolder = fullfile(fixture.Root, "work");
             derivativeFolder = fullfile(fixture.Root, "derivatives", "preproc");
             testCase.createCompletedRealignment( ...
@@ -291,7 +288,7 @@ classdef physio4allPipelineTest < matlab.unittest.TestCase
 
             testCase.verifyError( ...
                 @() physio4all.get_model(example, "smooth-3mm"), ...
-                "physio4all:InvalidModelID");
+                "physio4all:InvalidConfigID");
         end
 
         function testLogFileIsModelSpecific(testCase)
@@ -323,6 +320,8 @@ classdef physio4allPipelineTest < matlab.unittest.TestCase
 
     methods (Access = private)
         function fixture = createDatasetFixture(testCase)
+            example = physio4all.get_example("brainhack23");
+            fixture.Example = physio4all.configure_model(example, physio4all.get_model(example));
             fixture.Root = string(tempname);
             fixture.DataRoot = fullfile(fixture.Root, "data");
             subjectRoot = fullfile(fixture.DataRoot, ...

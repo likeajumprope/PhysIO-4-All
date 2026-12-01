@@ -1,15 +1,13 @@
 function model = get_model(example, modelID)
-%GET_MODEL Return a model configuration for an example dataset.
+%GET_MODEL Load the requested model or the dataset default.
 
 arguments
     example (1,1) struct
-    modelID {mustBeTextScalar}
+    modelID (1,1) string = ""
 end
 
-modelID = lower(string(modelID));
-if isempty(regexp(modelID, "^model-[0-9]{3}$", "once"))
-    error("physio4all:InvalidModelID", ...
-        "Model IDs must use the form 'model-001'.");
+if modelID == ""
+    modelID = example.defaultModel;
 end
 
 model = physio4all.get_config(example.repoRoot, "model", modelID);
