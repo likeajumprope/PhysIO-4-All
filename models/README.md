@@ -140,7 +140,9 @@ for an invocation with explicit work and derivative roots.
 
 Models using the same preprocessing preset share realignment, smoothing,
 segmentation, and compatible extraction masks. Each downstream folder
-includes the IDs of the stages it depends on. Its provenance records the
+includes the IDs of the stages it depends on. SPM shortens its directory
+caption to 30 characters. Exported reports also show all three fit IDs in
+the title. Each stage’s provenance records the
 settings and upstream inputs used. `OverwriteFrom="none"` resumes compatible
 work. Select a stage with `OverwriteFrom` to replace it and subsequent
 requested stages. For a persistent new configuration, copy a model to the next unused ID,
