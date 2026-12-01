@@ -2,12 +2,8 @@ function model = physio4all_model_001()
 %PHYSIO4ALL_MODEL_001 Lightweight PhysIO nuisance-regression model.
 
 model.id = "model-001";
-model.name = "RETROICOR + HRV + RVT with 3 mm smoothing";
-model.description = [ ...
-    "Lightweight realignment and 3 mm smoothing followed by a " ...
-    "nuisance-only SPM GLM with RETROICOR, HRV, RVT, and movement regressors."];
-
-model.preprocessing.smoothingFwhm = [3 3 3];
+model.name = "RETROICOR + HRV + RVT";
+model.description = "RETROICOR, HRV, RVT, and movement regressors.";
 
 model.physio.method = "recordings";
 model.physio.includeRetroicor = true;
@@ -25,12 +21,7 @@ model.physio.movementCensoringEnabled = false;
 model.physio.movementCensoringMethod = "MAXVAL";
 model.physio.movementCensoringThreshold = [3 Inf];
 
-model.glm.highPassFilter = 128;
-model.glm.serialCorrelations = "AR(1)";
-model.glm.maskThreshold = 0.8;
-
-model.assessment.tsnrReferenceContrast = 0;
-model.assessment.tsnrContrastNames = ...
+model.defaultContrasts = ...
     ["Cardiac", "RespiratoryVolumePerTime"];
 
 end

@@ -26,12 +26,6 @@ example.files.cardiac = "Physio_.*_sess%d_PULS[.]log";
 example.files.respiration = "Physio_.*_sess%d_RESP[.]log";
 example.files.scanTiming = "Physio_.*_sess%d_Info[.]log";
 
-example.preprocessing.realignQuality = 0.9;
-example.preprocessing.realignSeparation = 4;
-example.preprocessing.realignFwhm = 5;
-example.preprocessing.registerToMean = true;
-example.preprocessing.interpolation = 4;
-
 example.physio.vendor = "Siemens_Tics";
 example.physio.alignScan = "last";
 % HACK for now because of a bug in tapas_physio_get_onsets_from_locs.

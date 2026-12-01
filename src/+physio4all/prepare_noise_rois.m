@@ -12,7 +12,9 @@ signature.wm = physio4all.input_signature(anatomy.tissueFiles(1));
 signature.csf = physio4all.input_signature(anatomy.tissueFiles(2));
 signature.thresholds = settings.noiseThresholds;
 signature.crop = settings.noiseVoxelCrop;
-folder = fullfile(preprocessing.outputFolder, "noise_rois", physio4all.cache_key(signature));
+label = "threshold-" + join(string(settings.noiseThresholds(:)), "-") + ...
+    "_erosion-" + join(string(settings.noiseVoxelCrop(:)), "-");
+folder = fullfile(preprocessing.outputFolder, "noise_rois", label);
 maskNames = ["wm_mask.nii"; "csf_mask.nii"];
 maskFiles = fullfile(folder, maskNames);
 reslice = anatomy.sourceType == "T1w";
@@ -21,10 +23,14 @@ if reslice
     roiFiles = fullfile(folder, "r" + maskNames);
 end
 checkpointFile = fullfile(folder, "noise_rois_checkpoint.mat");
-if isfile(checkpointFile) && all(isfile(roiFiles))
-    validateMasks(roiFiles, preprocessing.realignedBoldFile, settings);
-    fprintf('Reusing WM/CSF masks: %s\n', folder);
-    return
+if isfile(checkpointFile)
+    saved = load(checkpointFile, "signature");
+    if isequaln(saved.signature, signature) && all(isfile(roiFiles))
+        validateMasks(roiFiles, preprocessing.realignedBoldFile, settings);
+        fprintf('Reusing WM/CSF masks: %s\n', folder);
+        return
+    end
+    delete(checkpointFile);
 end
 if ~isfolder(folder)
     mkdir(folder);

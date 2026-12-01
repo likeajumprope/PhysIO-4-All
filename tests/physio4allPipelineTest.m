@@ -32,6 +32,8 @@ classdef physio4allPipelineTest < matlab.unittest.TestCase
             niftiwrite(ones(3,3,3,'single'), t1);
             run = physio4all.resolve_files(example, "sub-46", 1, fixture.DataRoot);
             testCase.verifyEqual(physio4all.select_anatomy_source(run, images), t1);
+            testCase.verifyEqual(physio4all.select_anatomy_source(run, images, "meanBOLD"), ...
+                images.meanBoldFile);
         end
 
         function testOverwriteBoundaryStopsAtRequestedStage(testCase)
@@ -47,6 +49,20 @@ classdef physio4allPipelineTest < matlab.unittest.TestCase
             testCase.verifyError(@() physio4all.plan_stages( ...
                 "fit_glm", "assess_physio"), ...
                 'physio4all:OverwriteOutsideStages');
+        end
+
+        function testNamedStageReuse(testCase)
+            % A stable ID may reuse its own recipe. Changing a setting needs
+            % an explicit overwrite, while replaced inputs invalidate the fit.
+            folder = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+            stage = @(recipe,input,force) physio4all.run_stage(folder.Folder, ...
+                struct(kernel=recipe), struct(input=input), force, @(rebuild) rebuild);
+            testCase.verifyTrue(stage(3, 1, false));
+            testCase.verifyFalse(stage(3, 1, false));
+            testCase.verifyTrue(stage(3, 2, false));
+            testCase.verifyError(@() stage(6, 2, false), 'physio4all:StageConfigMismatch');
+            testCase.verifyTrue(stage(6, 2, true));
+            testCase.verifyFalse(stage(6, 2, false));
         end
 
         function testStandardSpaceExportSamplesTheCorrectSourceVoxel(testCase)
@@ -213,6 +229,7 @@ classdef physio4allPipelineTest < matlab.unittest.TestCase
             example = physio4all.get_example("brainhack23");
             runInfo = physio4all.resolve_files( ...
                 example, "sub-46", 1, fixture.DataRoot);
+            example = physio4all.configure_model(example, physio4all.get_model(example, example.defaultModel));
             workFolder = fullfile(fixture.Root, "work");
             derivativeFolder = fullfile(fixture.Root, "derivatives", "preproc");
             testCase.createCompletedRealignment( ...
@@ -238,6 +255,7 @@ classdef physio4allPipelineTest < matlab.unittest.TestCase
             testCase.verifyEqual(string(checkpoint.stage), "preprocess");
             testCase.verifyEqual(checkpoint.smoothingFwhm(:)', [0 0 0]);
             testCase.verifyEqual(checkpoint.runInfo.nVolumes, 3);
+            testCase.verifyTrue(startsWith(checkpoint.signature.bold.path, "sub-46/func/"));
             testCase.verifyEqual( ...
                 reusedOutputs.glmBoldFile, firstOutputs.glmBoldFile);
             testCase.verifyFalse(firstOutputs.reused);
@@ -262,9 +280,10 @@ classdef physio4allPipelineTest < matlab.unittest.TestCase
             model = physio4all.get_model(example, "model-001");
 
             testCase.verifyEqual(model.id, "model-001");
-            testCase.verifyEqual( ...
-                model.preprocessing.smoothingFwhm, [3 3 3]);
-            testCase.verifyEqual(model.glm.highPassFilter, 128);
+            configured = physio4all.configure_model(example, model);
+            testCase.verifyEqual(configured.preprocessing.smoothingFwhm, [3 3 3]);
+            testCase.verifyEqual(configured.glm.highPassFilter, 128);
+            testCase.verifyEqual(configured.assessment.tsnrContrastNames, model.defaultContrasts);
         end
 
         function testInvalidModelIDIsRejected(testCase)

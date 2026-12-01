@@ -137,10 +137,12 @@ for contrastIndex = 1:nContrasts
             contrastName);
     end
     filenameLabel = makeFilenameLabel(contrastName);
-    pdfFile = fullfile(renderFolder, sprintf( ...
-        "%s_desc-%s_statmap.pdf", filePrefix, filenameLabel));
-    pngFile = fullfile(renderFolder, sprintf( ...
-        "%s_desc-%s_statmap.png", filePrefix, filenameLabel));
+    reportName = sprintf("%s_desc-%s_statmap", filePrefix, filenameLabel);
+    % Keep the temporary export paths short on Windows. Apply the public
+    % filenames after rendering, when the extra folder level is gone.
+    renderName = "c" + contrastIndex;
+    pdfFile = fullfile(renderFolder, renderName + ".pdf");
+    pngFile = fullfile(renderFolder, renderName + ".png");
 
     tapas_physio_overlay_contrasts( ...
         'idxContrasts', spmContrastIndex, ...
@@ -149,12 +151,11 @@ for contrastIndex = 1:nContrasts
         'fileStructural', char(structuralFile));
     pngFile = string(spm_print( ...
         char(pngFile), 'Graphics', 'png'));
-    [~, pdfName, pdfExt] = fileparts(pdfFile);
     [~, pngName, pngExt] = fileparts(pngFile);
     reportFiles(2 * contrastIndex - 1) = moveMap(pdfFile, ...
-        fullfile(outputFolder, pdfName + pdfExt));
+        fullfile(outputFolder, reportName + ".pdf"));
     reportFiles(2 * contrastIndex) = moveMap(pngFile, ...
-        fullfile(outputFolder, pngName + pngExt));
+        fullfile(outputFolder, reportName + extractAfter(pngName, renderName) + pngExt));
 end
 end
 

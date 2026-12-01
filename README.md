@@ -123,8 +123,8 @@ settings consistent while varying the physiological regressors:
 
 All models retain six motion regressors. Motion censoring is off by default;
 set `model.physio.movementCensoringEnabled = true` in a configuration to enable
-its configured outlier-regressor method and threshold. Changing this setting
-selects a new regressor and GLM cache automatically.
+its configured outlier-regressor method and threshold. Give the variant its own
+model ID to keep both sets of results.
 
 For example, select `Model="model-002"` or `Model="model-003"` in the call
 above. Both aCompCor variants run entirely in PhysIO and use unsmoothed,
@@ -136,8 +136,20 @@ Review those masks before interpreting results, especially for partial
 brain coverage. See [model settings and references](models/README.md) for
 the CONN/fMRIPrep connections and the differences from those pipelines.
 
-New models store regressors under `physio/<model>/`; model-001 retains its
-existing `physio/` location. GLMs, assessments, and logs are model-specific.
+The four MATLAB config files can be selected independently. Existing calls
+that specify only `Model` use the first preproc, GLM, and assessment presets.
+
+| Option | Default preset | Settings |
+| --- | --- | --- |
+| `Preproc` | [preproc-001](preproc/physio4all_preproc_001.m) | Realignment, smoothing, anatomical source |
+| `Model` | Dataset default | PhysIO regressors and suggested contrasts |
+| `GLM` | [glm-001](glm/physio4all_glm_001.m) | High-pass filter, serial correlations, mask threshold |
+| `Assess` | [assess-001](assess/physio4all_assess_001.m) | Contrast selection, tSNR reference and gain maps |
+
+For example, `Preproc="preproc-001", Model="model-003", GLM="glm-001", Assess="assess-001"`
+puts the fit in `glm/preproc-001_model-003_glm-001/`. Changing only
+`Assess` reuses that fit. To keep two variants of a stage, copy its config
+file to the next free number and update its declared ID.
 
 For a fresh run that keeps disposable preprocessing files on a local scratch
 disk while retaining durable outputs under the repository's `derivatives/`
@@ -173,9 +185,7 @@ chooses which of the required stages to recompute. For example,
 `Stages="fit_glm", OverwriteFrom="compute_physio"` reuses preprocessing and
 recomputes PhysIO plus the GLM, without running assessment. A boundary beyond
 the requested endpoint is rejected. A scalar boundary avoids retaining a
-downstream fit after explicitly regenerating its regressors. Downstream
-cache keys also track upstream product timestamps, so later invocations
-cannot silently reuse fits from replaced inputs.
+downstream fit after explicitly regenerating its regressors. Downstream stages check upstream file signatures on resume.
 
 `"none"` means no forced recomputation of completed stages, rather than a
 read-only filesystem mode: missing/incomplete stages can be completed,
@@ -209,11 +219,16 @@ and estimated PCA components are not a substitute for full-run analysis.
 
 `OverwriteFrom="none"` is the default. Models with identical BOLD inputs,
 volume counts, and preprocessing settings reuse the same images, regardless
-of model ID. Cache identifiers include input path, file size/modification
-time, preprocessing settings (including smoothing), and SPM location.
-Changing these selects a different cache. The checkpoint also verifies
-its input/settings signature before reuse. A changed model configuration
-selects separate downstream PhysIO/GLM/assessment caches.
+of model ID. Each named stage records its settings and input signatures in
+`provenance.json`. Changed upstream inputs trigger a rebuild. Editing the
+settings behind an existing ID reports the changed fields. Choose a new ID
+to keep both versions or use `OverwriteFrom` to replace the old result.
+The first run can copy matching BOLD products from the previous hash-based
+layout after verifying its checkpoint. BOLD input signatures use dataset-relative paths, file sizes, and modification
+times. Preserve timestamps when copying data. SPM fits and segmentation files
+can contain absolute paths and need to be checked when moving derivatives.
+Schedule one job per subject at a time to share segmentation safely. If a
+process is killed, remove its `.physio4all-running` directory after it exits.
 
 For every model with a subject T1w, `Stages="preprocess"` also returns
 `results.preprocess.anatomy.tissueFiles` (native WM, CSF),
@@ -221,7 +236,7 @@ For every model with a subject T1w, `Stages="preprocess"` also returns
 `results.preprocess.anatomy.alignedT1` (bias-corrected T1 sampled on the
 mean-BOLD grid for checking the registration).
 The subject's `anat/` derivative holds the segmentation shared across runs
-and excerpts. Each run caches its own alignment under `preproc/<key>/coreg/`.
+and excerpts. Each run caches its own alignment under `preproc/preproc-001/coreg/`.
 Changing a threshold or erosion setting only rebuilds the masks and dependent
 model outputs. Changing the PC count can reuse the masks as well.
 `OverwriteFrom="preprocess"` explicitly rebuilds the anatomy for a
@@ -270,7 +285,7 @@ samples each map once, with trilinear interpolation and no modulation or
 additional smoothing. The GLM analysis mask uses nearest neighbour.
 The 4-D BOLD series stays in its acquisition frame. First-level maps retain
 the native voxel grid with the rigid display orientation.
-The exported files are under the run's `standard_space/<model>/<key>/` folder.
+The exported files are under the run's `standard_space/<preproc>_<model>_<glm>_<assess>/` folder.
 
 * `maps.effectFiles` and `maps.effectNames` identify signed, unthresholded
   T-contrast estimates (`con_*.nii`). For an ordinary second-level model,
@@ -314,7 +329,7 @@ to choose a different location.
 
 ```mermaid
 flowchart TD
-    config["Resolve example + model<br/>Input paths, acquisition metadata, and processing settings"]
+    config["Resolve example + stage configs<br/>Input paths, acquisition metadata, and processing settings"]
 
     subgraph inputs["Input data"]
         bold["fMRI BOLD images<br/>NIfTI time series"]
@@ -341,10 +356,10 @@ flowchart TD
 ```
 
 Solid arrows show data flow; the dotted arrow shows input resolution. The
-selected example and model configure all four numbered stages.
+dataset definition supplies acquisition metadata to the four configured stages.
 
 `physio4all_run` loads the dataset definition from `examples/`, applies the
-selected `model-###` from `models/`, resolves the input files and output roots,
+selected stage configurations, resolves the input files and output roots,
 starts the diary, and coordinates four stages:
 
 | Stage | Main function | Broad purpose | Durable output |
@@ -400,7 +415,10 @@ PhysIO-4-All/
 |   `-- openneuro_ds004645_fastfmri/
 |       |-- physio4all_example_openneuro_ds004645_fastfmri.m
 |       `-- README.md
-|-- models/                         Reusable analysis configurations
+|-- preproc/                        BOLD preprocessing and anatomical source presets
+|-- glm/                            First-level GLM presets
+|-- assess/                         Assessment presets
+|-- models/                         PhysIO regressor presets
 |   |-- physio4all_model_001.m … physio4all_model_006.m
 |   `-- README.md                   Model catalog and pipeline summaries
 |-- src/
@@ -431,30 +449,24 @@ the inputs and settings of that particular stage. Quick checks append
 derivatives/
 `-- <example-id>/
     `-- <subject-id>/
-        |-- anat/<key>/<generation>/            Native segmentation and tissue maps
+        |-- anat/seg-T1w/                      Shared native T1w segmentation
         `-- run-<NN>/
-            |-- preproc/<key>/
+            |-- preproc/preproc-001/
             |   |-- r<bold>.nii, mean<bold>.nii, rp_<bold>.txt
             |   |-- sr<bold>.nii                When smoothing is enabled
             |   |-- coreg/                      Run alignment and display mean
-            |   |-- noise_rois/<key>/           Shared extraction masks for tissue PCA
+            |   |-- noise_rois/<mask-settings>/           Shared extraction masks for tissue PCA
+            |   |-- seg-meanBOLD/                When using the run mean as anatomy
             |   `-- preprocessing_checkpoint.json
-            |-- physio/<key>/                   Model 001 regressors and diagnostics
-            |-- physio/<model>/<key>/           Other models' regressors and diagnostics
-            |-- glm/<model>/<key>/              SPM.mat and fitted images
-            |-- assessment/<model>/<key>/
+            |-- physio/preproc-001_model-003/    Regressors and diagnostics
+            |-- glm/preproc-001_model-003_glm-001/
+            |-- assessment/preproc-001_model-003_glm-001_assess-001/
             |   |-- statistical_maps/           PDF and PNG overlays
             |   |-- tsnr_maps/                  Raw, model, and ratio images
             |   `-- *_checkpoint.json
-            |-- standard_space/<model>/<key>/   Optional MNI maps and normalization.mat
+            |-- standard_space/preproc-001_model-003_glm-001_assess-001/   Optional MNI maps and normalization.mat
             `-- logs/<model>/*_pipeline.log
 ```
-
-Preprocessing caches are shared at run level. PhysIO, GLM, and assessment
-products use configuration-specific caches, with separate model directories
-for the additional models; logs are model-specific. Input or
-configuration changes select new caches automatically. Use `OverwriteFrom`
-when intentionally recomputing otherwise compatible products.
 
 Each dataset selects a default model. To keep two configurations available
 by name for comparisons, give each its own ID in the [model catalog](models/README.md).

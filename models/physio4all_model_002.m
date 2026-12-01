@@ -19,6 +19,6 @@ model.physio.noiseComponents = [4 4];
 % on the segmentation source grid (T1w, or mean EPI when T1w is absent).
 model.physio.noiseThresholds = [0.5 0.5];
 model.physio.noiseVoxelCrop = [1 1];
-model.assessment.tsnrContrastNames = "Noise Rois";
+model.defaultContrasts = "Noise Rois";
 
 end

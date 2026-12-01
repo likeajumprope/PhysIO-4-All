@@ -1,8 +1,8 @@
 # Nuisance models
 
-These reusable configurations are independent of the dataset. They specify
-preprocessing, PhysIO regressors, GLM settings, and assessment outputs;
-acquisition details and file-discovery rules remain under `examples/`.
+Each model specifies PhysIO regressors and suggests contrast names for
+assessment. The `Preproc`, `GLM`, and `Assess` presets configure the
+other stages. Acquisition details and file discovery live under `examples/`.
 
 Select a model with `physio4all_run(..., Model="model-002")`. All six models
 use the same six motion parameters with motion censoring disabled, 3 mm
@@ -138,20 +138,12 @@ Use `Stages="compute_physio"` to stop after preprocessing and regressors.
 run namespace. See the [pipeline README](../README.md#quick-checks-and-shared-preprocessing)
 for an invocation with explicit work and derivative roots.
 
-Preprocessed images use a shared input/settings cache beneath `preproc/`.
-WM/CSF mask preparation is shared there too. Compatible models reuse these
-images and masks; the PCA regressors themselves remain model-specific.
-PhysIO/GLM/assessment folders include an analysis-configuration key so that
-changing component counts, censoring, or other model settings selects new
-downstream outputs. Keys identify inputs by path, size, and modification
-time rather than reading/hash-checking entire imaging files.
-`OverwriteFrom="none"` reuses compatible completed stages and fills missing
-ones. Choose `"preprocess"` (or `"all"`), `"compute_physio"`, `"fit_glm"`, or
-`"assess_physio"` to force recomputation from that stage inclusively, up to
-the endpoint requested by `Stages`. Upstream compatible products are reused.
-Regenerated upstream products change downstream cache keys, including when
-a later invocation requests stages beyond the current endpoint.
-For a persistent new configuration, copy a model to the next unused ID,
+Models using the same preprocessing preset share realignment, smoothing,
+segmentation, and compatible extraction masks. Each downstream folder
+includes the IDs of the stages it depends on. Its provenance records the
+settings and upstream inputs used. `OverwriteFrom="none"` resumes compatible
+work. Select a stage with `OverwriteFrom` to replace it and subsequent
+requested stages. For a persistent new configuration, copy a model to the next unused ID,
 update its `model.id` and settings, and add it to the catalog above.
 
 Before a scientific comparison, inspect masks, motion censoring, regressor
@@ -164,5 +156,5 @@ The previously processed local examples used older directory names:
 `derivatives/openneuro_ds004645/` and `derivatives/brainhack23_ds004808/`.
 Current canonical IDs are `openneuro_ds004645_fastfmri` and
 `openneuro_ds004808_brainhack23`. Older unkeyed checkpoints are retained as
-historical results. New pipeline runs use signature-based cache folders and
-do not automatically import checkpoints lacking settings provenance.
+historical results. The named layout imports matching BOLD products when the previous hashed
+checkpoint identifies the inputs and preprocessing settings.

@@ -3,10 +3,10 @@ function model = physio4all_model_005()
 
 model = physio4all_model_001();
 model.id = "model-005";
-model.name = "RETROICOR + RVT with 3 mm smoothing";
+model.name = "RETROICOR + RVT";
 model.description = "RETROICOR, RVT, and movement regressors; HRV disabled.";
 model.physio.includeHrv = false;
-model.assessment.tsnrContrastNames = ...
+model.defaultContrasts = ...
     ["Cardiac", "Respiratory", "RespiratoryVolumePerTime"];
 
 end

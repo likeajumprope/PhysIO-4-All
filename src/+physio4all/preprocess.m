@@ -10,6 +10,7 @@ arguments
     example (1,1) struct
     workFolder {mustBeTextScalar}
     derivativeFolder {mustBeTextScalar}
+    options.ImportLegacy (1,1) logical = false
     options.Overwrite (1,1) logical = false
     options.SmoothingFwhm (1,3) {mustBeNumeric, mustBeNonnegative, mustBeReal} = [3 3 3]
 end
@@ -39,11 +40,14 @@ meanBoldFile = fullfile(workFolder, "mean" + boldName + boldExtension);
 
 derivativeOutputs = expectedDerivativeOutputs( ...
     derivativeFolder, boldName, boldExtension, options.SmoothingFwhm);
-signature.bold = physio4all.input_signature(runInfo.boldFile);
-signature.json = physio4all.input_signature(runInfo.boldJsonFile);
+signature.bold = physio4all.input_signature(runInfo.boldFile, runInfo.datasetRoot);
+signature.json = physio4all.input_signature(runInfo.boldJsonFile, runInfo.datasetRoot);
 signature.nVolumes = runInfo.nVolumes;
 signature.settings = example.preprocessing;
 signature.smoothingFwhm = options.SmoothingFwhm;
+if options.ImportLegacy
+    importLegacy(derivativeOutputs, boldName, boldExtension, signature, runInfo);
+end
 if isComplete(derivativeOutputs, options.SmoothingFwhm, signature)
     fprintf('Reusing preprocessing: %s\n', derivativeFolder);
     outputs = derivativeOutputs;
@@ -102,6 +106,32 @@ checkpoint.stage = "preprocess";
 spm_jsonwrite(char(derivativeOutputs.checkpointFile), checkpoint, ...
     struct('indent', '  '));
 
+end
+
+function importLegacy(outputs, name, ext, signature, runInfo)
+% The previous layout keyed BOLD preprocessing independently of the model.
+% Import only complete products matching both its key and its checkpoint.
+old = signature;
+old.bold.path = runInfo.boldFile;
+old.json.path = runInfo.boldJsonFile;
+old.settings = rmfield(old.settings, ["id","anatomySource"]);
+key = struct(version=1, bold=old.bold, json=old.json, nVolumes=old.nVolumes, ...
+    settings=old.settings, spm=string(spm('Dir')));
+folder = fullfile(fileparts(outputs.outputFolder), physio4all.cache_key(key));
+prior = expectedDerivativeOutputs(folder, name, ext, old.smoothingFwhm);
+if ~isComplete(prior, old.smoothingFwhm, old)
+    return
+end
+for field = ["realignedBoldFile","smoothedBoldFile","meanBoldFile","motionFile","boldJsonFile"]
+    if prior.(field) ~= ""
+        promoteFile(prior.(field), outputs.(field));
+    end
+end
+checkpoint = jsondecode(fileread(prior.checkpointFile));
+checkpoint.importedFrom = folder;
+checkpoint.settings = signature.settings;
+checkpoint.signature = signature;
+spm_jsonwrite(char(outputs.checkpointFile), checkpoint, struct('indent','  '));
 end
 
 function runSmoothing(realignedBoldFile, nVolumes, smoothingFwhm)

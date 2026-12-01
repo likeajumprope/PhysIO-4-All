@@ -43,7 +43,7 @@ signature.registration = physio4all.input_signature(anatomy.transformFile);
 for k = 1:numel(sources)
     signature.maps(k) = physio4all.input_signature(sources(k));
 end
-folder = fullfile(exportRoot, physio4all.cache_key(signature));
+folder = exportRoot;
 [~, names, extensions] = fileparts(sources);
 warped = fullfile(folder, "w" + names + extensions);
 outputs.outputFolder = folder;
@@ -52,9 +52,19 @@ outputs.statisticFiles = warped(numel(effects)+(1:numel(statistics)));
 outputs.tsnrFiles = warped(numel(effects)+numel(statistics)+(1:numel(metrics)));
 outputs.maskFile = warped(end);
 checkpoint = fullfile(folder, "normalization.mat");
-if isfile(checkpoint) && all(isfile(warped))
-    fprintf('Reusing standard-space maps: %s\n', folder);
-    return
+if isfile(checkpoint)
+    saved = load(checkpoint, "signature");
+    if isequaln(saved.signature, signature) && all(isfile(warped))
+        fprintf('Reusing standard-space maps: %s\n', folder);
+        return
+    end
+    delete(checkpoint);
+    % Retire only our previous exports when the contrast or tSNR list shrinks.
+    [~, oldNames, oldExt] = fileparts(string({saved.signature.maps.path}));
+    obsolete = setdiff(fullfile(folder, "w" + oldNames + oldExt), warped);
+    for map = reshape(obsolete(isfile(obsolete)), 1, [])
+        delete(map);
+    end
 end
 if ~isfolder(folder)
     mkdir(folder);

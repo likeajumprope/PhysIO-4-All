@@ -25,12 +25,6 @@ example.files.cardiac = ".*task-rest_run-%02d_physio[.]tsv[.]gz";
 example.files.respiration = ".*task-rest_run-%02d_physio[.]tsv[.]gz";
 example.files.scanTiming = ".*task-rest_run-%02d_physio[.]json";
 
-example.preprocessing.realignQuality = 0.9;
-example.preprocessing.realignSeparation = 4;
-example.preprocessing.realignFwhm = 5;
-example.preprocessing.registerToMean = true;
-example.preprocessing.interpolation = 4;
-
 example.physio.vendor = "BIDS";
 example.physio.alignScan = "first";
 example.physio.multibandFactor = 3;

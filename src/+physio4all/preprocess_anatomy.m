@@ -16,46 +16,17 @@ end
 anatomy.sourceType = name;
 anatomy.sourceFile = anatomicalFile;
 batch = segmentationBatch(anatomicalFile);
-signature.t1 = physio4all.input_signature(anatomicalFile);
-signature.template = physio4all.input_signature(fullfile(spm('Dir'), 'tpm', 'TPM.nii'));
-signature.segment = batch{1}.spm.spatial.preproc;
-folder = fullfile(subjectFolder, "anat", physio4all.cache_key(signature));
-if ~isfolder(folder)
-    mkdir(folder);
-end
-checkpoint = fullfile(folder, "segmentation.mat");
-generation = "";
-if ~overwrite && isfile(checkpoint)
-    saved = load(checkpoint, "generation");
-    generation = saved.generation;
-end
-nativeFolder = fullfile(folder, generation);
-tissueNames = ["c2"; "c3"] + name + ".nii";
-requiredImages = [tissueNames; "m" + name + ".nii"; name + "_seg8.mat"];
-if generation == "" || ~all(isfile(fullfile(nativeFolder, requiredImages)))
-    % SPM writes beside its input. A private generation protects the raw T1
-    % and keeps older runs usable if an explicit rebuild is interrupted.
-    nativeFolder = string(tempname(folder));
-    mkdir(nativeFolder);
-    [~, generation] = fileparts(nativeFolder);
-    sourceCopy = fullfile(nativeFolder, name + ".nii");
-    copyfile(anatomicalFile, sourceCopy);
-    fprintf('Segmenting %s: %s\n', name, anatomicalFile);
-    batch{1}.spm.spatial.preproc.channel.vols = cellstr(sourceCopy);
-    spm_jobman('run', batch);
-    if ~all(isfile(fullfile(nativeFolder, requiredImages)))
-        error("physio4all:IncompleteSegmentation", ...
-            "SPM did not produce all expected anatomical images in %s.", nativeFolder);
-    end
-    pending = fullfile(nativeFolder, "segmentation.mat");
-    save(pending, "generation");
-    movefile(pending, checkpoint, 'f');
+if useMean
+    folder = fullfile(preprocessing.outputFolder, "seg-meanBOLD");
 else
-    fprintf('Reusing native WM/CSF probability maps: %s\n', nativeFolder);
+    folder = fullfile(subjectFolder, "anat", "seg-T1w");
 end
-anatomy.tissueFiles = fullfile(nativeFolder, tissueNames);
-anatomy.biasCorrectedFile = fullfile(nativeFolder, "m" + name + ".nii");
-anatomy.segmentationFile = fullfile(nativeFolder, name + "_seg8.mat");
+inputs.source = physio4all.input_signature(anatomicalFile);
+inputs.template = physio4all.input_signature(fullfile(spm('Dir'), 'tpm', 'TPM.nii'));
+settings = batch{1}.spm.spatial.preproc;
+settings.channel = rmfield(settings.channel, 'vols'); % Source belongs to inputs.
+anatomy = physio4all.run_stage(folder, settings, inputs, overwrite, ...
+    @(force) segmentSource(anatomy, batch, folder, force));
 if useMean
     % Segmentation leaves the tissue maps on the source grid.
     anatomy.sourceToBold = eye(4);
@@ -88,6 +59,35 @@ if ~isfile(anatomy.displayMean)
     mat = spm_get_space(char(pending));
     spm_get_space(char(pending), anatomy.boldToDisplay * mat);
     movefile(pending, anatomy.displayMean, 'f');
+end
+end
+
+function anatomy = segmentSource(anatomy, batch, folder, force)
+name = anatomy.sourceType;
+anatomy.tissueFiles = fullfile(folder, ["c2"; "c3"] + name + ".nii");
+anatomy.biasCorrectedFile = fullfile(folder, "m" + name + ".nii");
+anatomy.segmentationFile = fullfile(folder, name + "_seg8.mat");
+required = [anatomy.tissueFiles; anatomy.biasCorrectedFile; anatomy.segmentationFile];
+if ~force && all(isfile(required))
+    fprintf('Reusing native WM/CSF probability maps: %s\n', folder);
+    return
+end
+% SPM writes next to the input image and records its location in seg8.mat.
+% Use a copy at a stable path, including when the source is a run mean.
+if ~isfolder(folder)
+    mkdir(folder);
+end
+field = fullfile(folder, "y_" + name + ".nii");
+if isfile(field)
+    delete(field); % Derived from the segmentation being replaced.
+end
+sourceCopy = fullfile(folder, name + ".nii");
+copyfile(anatomy.sourceFile, sourceCopy, 'f');
+batch{1}.spm.spatial.preproc.channel.vols = cellstr(sourceCopy);
+fprintf('Segmenting %s: %s\n', name, anatomy.sourceFile);
+spm_jobman('run', batch);
+if ~all(isfile(required))
+    error("physio4all:IncompleteSegmentation", "Missing segmentation products in %s.", folder);
 end
 end
 
