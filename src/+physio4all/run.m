@@ -202,7 +202,8 @@ expectedSpm = fullfile(repoRoot, "external", "spm", "spm.m");
 expectedPhysio = fullfile(repoRoot, "external", "PhysIO", "tapas_physio_new.m");
 if isempty(initializedRoot) || initializedRoot ~= string(repoRoot) || ...
         ~strcmpi(which('spm'), expectedSpm) || ...
-        ~strcmpi(which('tapas_physio_new'), expectedPhysio)
+        ~strcmpi(which('tapas_physio_new'), expectedPhysio) || ...
+        ~isstruct(cfg_util('tag2mod_cfg_id', 'spm.tools.physio'))
     physio4all_setup();
     % An existing SPM session can retain another installation's toolbox
     % directory even after setup has put the pinned spm.m first on path.
