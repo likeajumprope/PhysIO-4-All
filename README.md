@@ -91,6 +91,25 @@ This defaults to `sub-01`, accepts subject numbers 1 through 15, and stores
 the subset under `data/openneuro/ds004645`. NIfTI images are decompressed for
 SPM; the BIDS physiology files remain compressed.
 
+## Run the Study
+
+[`physio4all_run_study.m`](physio4all_run_study.m) is the master script to run
+the model-comparison study. It selects participants with complete physiological
+recordings in every configured run: 20 BrainHack participants and 14 Fast fMRI
+participants, totaling 108 runs and 756 analyses across models 001–007.
+
+Run the script with its default settings to inspect `studySubjects`,
+`studyRuns`, and `studyJobs` without downloading or processing data. Review
+the input, work, and derivative roots in its settings section, then enable
+`downloadData` and/or `executeStudy` as needed. The configured roots are under
+`C:\Users\kasperla\TEMP\physio4all`, outside OneDrive.
+
+Each subject is the unit of work: download their inputs, validate all their
+runs, then process every run with all seven models. This subject boundary is
+intended for future submission as separate jobs. The script uses the current
+`Preproc`, `GLM`, and `Assess` presets and resumes compatible completed stages
+with `OverwriteFrom="none"`.
+
 ## Run an Example
 
 ```matlab
