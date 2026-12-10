@@ -1,15 +1,16 @@
-# BrainHack 2023 / OpenNeuro ds004808
+# Brainstem fMRI / OpenNeuro ds004808
 
 This example applies lightweight SPM preprocessing and PhysIO modeling to
 brainstem fMRI data from OpenNeuro dataset `ds004808`, using the Siemens
-physiological recordings distributed with the BrainHack PhysIO workshop.
+physiological recordings from the accompanying OSF project. The dataset is
+*Brainstem fMRI signaling of surprise across different types of deviant
+stimuli* (Mazancieux et al., 2023).
 
-Run the default subject and first run with:
-
-```matlab
-physio4all_setup
-physio4all_run("brainhack23", Subject="sub-46", Run=1)
-```
+Its preferred identifier is `brainstemfmri`; `brainhack23` remains a legacy
+alias. Both resolve to `openneuro_ds004808_brainhack23`, preserving existing
+output folders. The default selection is `sub-46`, run 1. See the
+[main README](../../README.md#run-an-example) for command syntax; those
+examples use `fastfmri`.
 
 ## Tested subject/run combinations
 
@@ -22,14 +23,6 @@ statistical-map export, and tSNR assessment:
 | `sub-46` | 1 | Tested successfully |
 | `sub-46` | 2 | Tested successfully |
 | `sub-44` | 1 | Tested successfully |
-
-For example:
-
-```matlab
-physio4all_download_example_data("brainhack23", 44)
-physio4all_run("brainhack23", ...
-    Subject="sub-44", Run=1, Model="model-001")
-```
 
 The dataset configuration permits runs 1 through 4, and the upstream OSF
 project currently provides matching `Info`, `PULS`, and `RESP` recordings for

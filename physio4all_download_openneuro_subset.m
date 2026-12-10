@@ -1,14 +1,18 @@
 function physio4all_download_openneuro_subset( ...
-        datasetID, snapshot, destRoot, relativePaths, decompressNifti)
+        datasetID, snapshot, destRoot, relativePaths, decompressNifti, optionalPaths)
 %PHYSIO4ALL_DOWNLOAD_OPENNEURO_SUBSET Download a version-guarded file subset.
 %
 % OpenNeuro exposes dataset objects at the dataset's public S3 root. This
 % helper verifies that dataset_description.json declares the requested
 % snapshot before downloading an explicit manifest. NIfTI files can be
 % decompressed because SPM expects uncompressed .nii inputs.
+% optionalPaths lists explicitly optional files: only HTTP 404 is tolerated.
 
 if nargin < 5 || isempty(decompressNifti)
     decompressNifti = true;
+end
+if nargin < 6
+    optionalPaths = strings(0,1);
 end
 
 datasetID = char(string(datasetID));
@@ -49,7 +53,17 @@ for iFile = 1:numel(relativePaths)
     end
 
     fprintf('  downloading: %s\n', relPath);
-    websave(outFile, sourceUrl, weboptions('Timeout', 120));
+    try
+        websave(outFile, sourceUrl, weboptions('Timeout', 120));
+    catch downloadError
+        if ismember(string(relPath), string(optionalPaths)) && ...
+                contains(downloadError.message, '404')
+            warning('physio4all:OptionalImageUnavailable', ...
+                'Optional image unavailable: %s. Segmentation can use mean BOLD.', relPath);
+            continue
+        end
+        rethrow(downloadError);
+    end
 
     if isCompressedNifti
         fprintf('  decompressing: %s\n', relPath);

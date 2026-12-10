@@ -1,7 +1,7 @@
 function results = physio4all_run(exampleID, options)
 %PHYSIO4ALL_RUN Run a PhysIO-4-All example pipeline.
 %
-%   results = physio4all_run("brainhack23")
+%   results = physio4all_run("fastfmri")
 %   results = physio4all_run("fastfmri", ...
 %       Subject="sub-01", Run=1)
 %   results = physio4all_run("fastfmri", Model="model-002", QuickCheck=true)

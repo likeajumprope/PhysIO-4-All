@@ -4,8 +4,8 @@ function physio4all_download_example_data(exampleIDs, subjectIDs, dataRoot, doOv
 % Usage:
 %   physio4all_download_example_data
 %   physio4all_download_example_data("info")
-%   physio4all_download_example_data("brainhack23")
-%   physio4all_download_example_data("brainhack23", [44 46])
+%   physio4all_download_example_data("fastfmri")
+%   physio4all_download_example_data("fastfmri", [1 2])
 %   physio4all_download_example_data("fastfmri", 1)
 %
 % Inputs:
@@ -90,5 +90,5 @@ end
 
 fprintf('\nUse:\n');
 fprintf('  physio4all_download_example_data("<mnemonic_or_dataset_id>")\n\n');
-fprintf('  physio4all_download_example_data("brainhack23", [44 46])\n\n');
+fprintf('  physio4all_download_example_data("fastfmri", [1 2])\n\n');
 end

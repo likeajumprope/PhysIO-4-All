@@ -6,6 +6,10 @@ arguments
 end
 
 identifier = lower(string(identifier));
+% Retain the original public alias and canonical storage ID for resuming.
+if identifier == "brainhack23"
+    identifier = "brainstemfmri";
+end
 registry = physio4all_example_registry();
 ids = [registry.id];
 mnemonics = [registry.mnemonic];

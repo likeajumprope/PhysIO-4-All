@@ -12,7 +12,7 @@
 %   https://openneuro.org/datasets/ds004808/versions/1.0.0
 %   https://osf.io/td5kp/
 %   https://openneuro.org/datasets/ds004645/versions/1.0.0
-% BrainHack: exclude sub-33/sub-45 (no logs), sub-32 (run 4 lacks RESP),
+% Brainstem fMRI: exclude sub-33/sub-45 (no logs), sub-32 (run 4 lacks RESP),
 % and sub-37 (runs 1/2 lack RESP), including their otherwise complete runs.
 % Fast fMRI: exclude sub-09 (rest run 2 lacks physiology).
 % Only the two configured rest runs are included for Fast fMRI.
@@ -38,7 +38,7 @@ assessID = "assess-001";
 
 %% Freeze the complete-participant cohort for every model
 studySelection = table( ...
-    ["brainhack23"; "fastfmri"], ...
+    ["brainstemfmri"; "fastfmri"], ...
     {setdiff(23:46, [32 33 37 45]); setdiff(1:15, 9)}, ...
     {1:4; 1:2}, ...
     VariableNames=["Example", "SubjectNumbers", "RunNumbers"]);

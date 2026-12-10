@@ -1,18 +1,18 @@
 function example = physio4all_example_openneuro_ds004808_brainhack23()
-%PHYSIO4ALL_EXAMPLE_OPENNEURO_DS004808_BRAINHACK23 Configure BrainHack.
+%PHYSIO4ALL_EXAMPLE_OPENNEURO_DS004808_BRAINHACK23 Configure brainstem fMRI.
 
 example.id = "openneuro_ds004808_brainhack23";
-example.name = "BrainHack 2023 brainstem fMRI example";
+example.name = "Brainstem fMRI local-global task";
 example.description = [ ...
     "OpenNeuro ds004808 imaging with Siemens physiological recordings " ...
-    "from the BrainHack PhysIO workshop"];
+    "from the accompanying OSF project"];
 example.source = "OpenNeuro";
 example.accession = "ds004808";
 example.snapshot = "1.0.0";
-example.shortName = "BrainHack 2023";
-example.authors = "BrainHack 2023 PhysIO workshop";
+example.shortName = "Brainstem fMRI";
+example.authors = "Mazancieux et al. (2023)";
 example.purpose = "Brainstem fMRI with Siemens physiology";
-example.aliases = "brainhack23";
+example.aliases = ["brainstemfmri", "brainhack23"];
 example.dataRelativePath = fullfile("openneuro", "ds004808");
 example.defaultSubject = "sub-46";
 example.defaultModel = "model-001";

@@ -56,30 +56,18 @@ mnemonic. The currently registered examples are:
 
 | Mnemonic | Canonical ID | Data location |
 |---|---|---|
-| `brainhack23` | `openneuro_ds004808_brainhack23` | `data/openneuro/ds004808` |
+| `brainstemfmri` | `openneuro_ds004808_brainhack23` | `data/openneuro/ds004808` |
 | `fastfmri` | `openneuro_ds004645_fastfmri` | `data/openneuro/ds004645` |
 
 Run `physio4all_download_example_data("info")` to list registry metadata.
 
-To download the first example dataset used in `mrikasper/brainhack-physio`, run:
+`brainstemfmri` identifies the Mazancieux et al. (2023) brainstem local-global
+task dataset, with default participant `sub-46`. The legacy alias
+`brainhack23` and canonical storage ID remain valid, so existing derivatives
+can be reused. Its physiological recordings come from the accompanying OSF
+project. Missing OSF recordings produce a download warning.
 
-```matlab
-physio4all_download_example_data("brainhack23")
-```
-
-This defaults to `sub-46` and creates a reproducible subset under
-`data/openneuro/ds004808`.
-
-To request specific subjects, pass a numeric subject ID or vector as the second input:
-
-```matlab
-physio4all_download_example_data("brainhack23", 44)
-physio4all_download_example_data("brainhack23", [44 46])
-```
-
-If a requested subject has no upstream OSF physio logs, the downloader warns and still downloads the imaging files from OpenNeuro.
-
-The second example downloads 7T resting-state fMRI and BIDS physiology from
+The command examples use `fastfmri`, which downloads 7T resting-state fMRI and BIDS physiology from
 the pinned OpenNeuro `ds004645` version 1.0.0 snapshot:
 
 ```matlab
@@ -95,7 +83,7 @@ SPM; the BIDS physiology files remain compressed.
 
 [`physio4all_run_study.m`](physio4all_run_study.m) is the master script to run
 the model-comparison study. It selects participants with complete physiological
-recordings in every configured run: 20 BrainHack participants and 14 Fast fMRI
+recordings in every configured run: 20 brainstem fMRI participants and 14 Fast fMRI
 participants, totaling 108 runs and 756 analyses across models 001–007.
 
 Run the script with its default settings to inspect `studySubjects`,
@@ -110,17 +98,59 @@ intended for future submission as separate jobs. The script uses the current
 `Preproc`, `GLM`, and `Assess` presets and resumes compatible completed stages
 with `OverwriteFrom="none"`.
 
+### Two-run OHBM analysis
+
+[`physio4all_run_ohbm_abstract.m`](physio4all_run_ohbm_abstract.m) runs the full
+brainstem fMRI sub-46/run-01 and Fast fMRI sub-01/run-01 acquisitions with models
+001 (RETROICOR + HRV + RVT), 002 (fixed aCompCor), and 007 (both). All include
+six motion regressors and use `preproc-001`/`glm-001`, without task regressors.
+It downloads missing inputs and resumes compatible completed stages.
+If the brainstem dataset's optional T1w image is absent from the public dataset, the
+downloader warns and preprocessing uses the documented mean-BOLD segmentation
+fallback. This anatomy source is recorded in preprocessing outputs.
+
+```matlab
+physio4all_run_ohbm_abstract(PlanOnly=true) % inspect without processing
+physio4all_run_ohbm_abstract               % execute all six analyses
+physio4all_run_ohbm_abstract(Examples="fastfmri", ...
+    OutputRoot="C:\Users\kasperla\TEMP\physio4all\ohbm_abstract\fastfmri")
+```
+
+`Examples` selects either registered mnemonic or both. Each selected dataset
+keeps its three models together. Use distinct `OutputRoot` folders when
+processing different datasets concurrently; the pipeline's subject locks
+prevent overlapping jobs for the same participant.
+
+The default input/work/derivative roots are under
+`C:\Users\kasperla\TEMP\physio4all`; all can be overridden with name-value
+arguments. `OutputRoot` defaults to `ohbm_abstract` under that root. Its
+`index.html` links QC, assessment reports and progress; `status.csv` records
+job failures as well as completion. `figure2_inputs.csv` lists the four F maps
+per run and their degrees of freedom: model 001 **All Phys** (`assess-002`),
+model 002 **Noise Rois**, and model 007 **Recordings**/**Noise Rois**
+(`assess-001`). The combined-model tests measure each block conditional on
+the other block and motion. F statistics do not measure variance explained.
+
+QC is exported before fitting: beat-to-beat intervals and their CSV, final
+WM/CSF masks overlaid on mean BOLD, and PNG previews of the saved PhysIO
+figures. Original `.fig` files, NIfTI masks and PCA loading maps remain in
+the model's physiology folder. QC still requires human review. The runner
+checks shared BOLD inputs, motion/recording regressors and aCompCor component
+spaces across the three models. Assessment previews use p<0.001 uncorrected;
+tSNR gains use raw data as their reference.
+
+For background execution on Windows, use a separate R2026b process (replace
+the repository path). Keep the configured portable Java 17 runtime available:
+
+```powershell
+$env:MATLAB_JAVA = 'C:\Users\kasperla\TEMP\physio4all\runtimes\jdk-17.0.21.1+2-jre'
+Start-Process 'C:\Program Files\MATLAB\R2026b\bin\matlab.exe' -WindowStyle Hidden -ArgumentList '-wait -batch "addpath(''C:/path/to/PhysIO-4-All''); physio4all_run_ohbm_abstract" -logfile "C:\Users\kasperla\TEMP\physio4all\ohbm_background.log"'
+```
+
 ## Run an Example
 
 ```matlab
 physio4all_setup
-results = physio4all_run("brainhack23", ...
-    Subject="sub-46", Run=1, Model="model-001");
-```
-
-For the ds004645 resting-state example:
-
-```matlab
 results = physio4all_run("fastfmri", ...
     Subject="sub-01", Run=1, Model="model-001");
 ```
@@ -180,8 +210,8 @@ folder, use:
 
 ```matlab
 physio4all_setup
-results = physio4all_run("brainhack23", ...
-    Subject="sub-46", ...
+results = physio4all_run("fastfmri", ...
+    Subject="sub-01", ...
     Run=1, ...
     Model="model-001", ...
     WorkRoot=fullfile(tempdir, "physio4all", "work"), ...
