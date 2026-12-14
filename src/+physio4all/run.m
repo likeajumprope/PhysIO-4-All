@@ -140,7 +140,11 @@ if plan.required(3)
     glmInputs.regressors = physio4all.input_signature(physioOutputs.regressorsFile);
     glmInputs.bold = physio4all.input_signature(preprocessOutputs.glmBoldFile);
     glmInputs.boldToDisplay = preprocessOutputs.anatomy.boldToDisplay;
-    glmOutputs = physio4all.run_stage(glmFolder, example.glm, glmInputs, ...
+    % Execution-only memory preferences do not change the statistical model
+    % and must not invalidate existing fits/provenance from earlier versions.
+    glmSettings = example.glm;
+    if isfield(glmSettings,'runtime'), glmSettings = rmfield(glmSettings,'runtime'); end
+    glmOutputs = physio4all.run_stage(glmFolder, glmSettings, glmInputs, ...
         plan.overwrite(3), @(force) physio4all.fit_glm( ...
         runInfo, preprocessOutputs, physioOutputs, example, glmFolder, Overwrite=force));
 end

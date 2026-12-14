@@ -18,6 +18,18 @@ classdef physio4allPipelineTest < matlab.unittest.TestCase
     end
 
     methods (Test)
+        function testGlmMemorySettingsAreScoped(testCase)
+            config = physio4all.get_config(testCase.RepoRoot,"glm","glm-001");
+            previousMax = spm_get_defaults('stats.maxmem');
+            previousResiduals = spm_get_defaults('stats.resmem');
+            restore = physio4all.configure_glm_memory(config.runtime);
+            testCase.verifyEqual(spm_get_defaults('stats.maxmem'),2^32);
+            testCase.verifyTrue(spm_get_defaults('stats.resmem'));
+            clear restore
+            testCase.verifyEqual(spm_get_defaults('stats.maxmem'),previousMax);
+            testCase.verifyEqual(spm_get_defaults('stats.resmem'),previousResiduals);
+        end
+
         function testSegmentationPrefersT1AndFallsBackToRunMean(testCase)
             % A dataset without anatomy must use the unsmoothed run mean.
             fixture = testCase.createDatasetFixture();
@@ -198,6 +210,31 @@ classdef physio4allPipelineTest < matlab.unittest.TestCase
                 ["model-001"; "model-002"; "model-007"]);
             testCase.verifyEqual(brainstemJobs.Assess, ...
                 ["assess-002"; "assess-001"; "assess-001"]);
+        end
+
+        function testTsnrPairsFollowAvailablePhysiology(testCase)
+            recording = physio4all.tsnr_comparison_pairs("recordings");
+            tissue = physio4all.tsnr_comparison_pairs("acompcor");
+            combined = physio4all.tsnr_comparison_pairs("recordings+acompcor");
+            testCase.verifyEqual(recording.Numerator, "MotionRecordings");
+            testCase.verifyEqual(recording.Denominator, "Motion");
+            testCase.verifyEqual(tissue.Numerator, "MotionACompCor");
+            testCase.verifyEqual(tissue.Denominator, "Motion");
+            testCase.verifyEqual(combined.Numerator, ...
+                ["MotionRecordings";"MotionACompCor";"Full";"Full";"Full"]);
+            testCase.verifyEqual(combined.Denominator, ...
+                ["Motion";"Motion";"Motion";"MotionRecordings";"MotionACompCor"]);
+        end
+
+        function testAssessmentConfigSeparatesFReportsFromTsnrPairs(testCase)
+            dataset = physio4all.get_example("fastfmri");
+            model = physio4all.get_model(dataset,"model-007");
+            configured = physio4all.configure_model(dataset,model, ...
+                "preproc-001","glm-001","assess-003");
+            testCase.verifyEqual(configured.assessment.tsnrContrastNames, ...
+                ["Recordings","Noise Rois"]);
+            testCase.verifyEqual(height(configured.assessment.tsnrComparisons),5);
+            testCase.verifyEqual(configured.physio.method,"recordings+acompcor");
         end
 
         function testBatchBuildersReturnExpectedModules(testCase)

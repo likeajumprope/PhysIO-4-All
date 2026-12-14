@@ -47,7 +47,21 @@ if isempty(reportFiles)
 end
 
 tsnrFiles = completedFiles(tsnrCheckpointFile);
-if options.ComputeTsnrGains && isempty(tsnrFiles)
+usesNamedPairs = isfield(example.assessment, 'tsnrComparisonMode') && ...
+    example.assessment.tsnrComparisonMode == "motion-and-conditional";
+if options.ComputeTsnrGains && isempty(tsnrFiles) && usesNamedPairs
+    tsnrFiles = physio4all.assess_tsnr_pairs(glmOutputs.spmFile, ...
+        physioOutputs.physioFile, example.assessment.tsnrComparisons, ...
+        tsnrFolder, filePrefix);
+    checkpoint = struct;
+    checkpoint.completedAt = datetime("now");
+    checkpoint.modelLabel = string(modelLabel);
+    checkpoint.stage = "tsnr";
+    checkpoint.method = "PhysIO contrast-adjusted tSNR, fixed fitted SPM filtering/whitening";
+    checkpoint.comparisons = table2struct(example.assessment.tsnrComparisons);
+    checkpoint.files = tsnrFiles;
+    spm_jsonwrite(char(tsnrCheckpointFile), checkpoint, struct('indent','  '));
+elseif options.ComputeTsnrGains && isempty(tsnrFiles)
     if ~isfolder(tsnrFolder)
         mkdir(tsnrFolder);
     end

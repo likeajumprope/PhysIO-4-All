@@ -5,6 +5,8 @@ function studyJobs = physio4all_run_ohbm_abstract(options)
 %   All include six motion regressors. No task regressors are fitted.
 %   physio4all_run_ohbm_abstract(PlanOnly=true) only displays the six jobs.
 %   physio4all_run_ohbm_abstract(Examples="fastfmri") processes one dataset.
+%   GLM="glm-002" uses 20% masking (glm-001 retains the original 80%).
+%   Assess="assess-003" exports motion-relative and conditional tSNR gains.
 %   Use a separate OutputRoot for concurrent jobs from different datasets.
 %
 % Outputs: <OutputRoot>/status.csv, results.mat, figure2_inputs.csv and
@@ -24,6 +26,8 @@ arguments
     options.WorkRoot (1,1) string = "C:\Users\kasperla\TEMP\physio4all\work"
     options.DerivativesRoot (1,1) string = "C:\Users\kasperla\TEMP\physio4all\derivatives"
     options.OutputRoot (1,1) string = "C:\Users\kasperla\TEMP\physio4all\ohbm_abstract"
+    options.GLM (1,1) string = "glm-001"
+    options.Assess (1,1) string = ""
 end
 
 studyJobs = table(repelem(["brainstemfmri"; "fastfmri"], 3), ...
@@ -32,6 +36,10 @@ studyJobs = table(repelem(["brainstemfmri"; "fastfmri"], 3), ...
     repmat(["assess-002"; "assess-001"; "assess-001"], 2, 1), ...
     VariableNames=["Example", "Subject", "Run", "Model", "Assess"]);
 studyJobs = studyJobs(ismember(studyJobs.Example, options.Examples), :);
+if strlength(options.Assess)>0
+    studyJobs.Assess(:) = options.Assess;
+end
+studyJobs.GLM = repmat(options.GLM,height(studyJobs),1);
 nJobs = height(studyJobs);
 disp(studyJobs);
 if options.PlanOnly
@@ -83,7 +91,7 @@ for jobIndex = 1:height(studyJobs)
             end
         end
         args = { 'Subject', job.Subject, 'Run', job.Run, 'Model', job.Model, ...
-            'Preproc', "preproc-001", 'GLM', "glm-001", 'Assess', job.Assess, ...
+            'Preproc', "preproc-001", 'GLM', job.GLM, 'Assess', job.Assess, ...
             'DataRoot', options.DataRoot, 'WorkRoot', options.WorkRoot, ...
             'DerivativesRoot', options.DerivativesRoot, 'QuickCheck', false, ...
             'OverwriteFrom', "none", 'EnableDiary', true, ...

@@ -40,6 +40,9 @@ if estimated
     estimated = all(isfile(fullfile(glmFolder, names + extensions)));
 end
 if ~estimated
+    if isfield(example.glm,'runtime')
+        restoreMemory = physio4all.configure_glm_memory(example.glm.runtime); %#ok<NASGU>
+    end
     % SPM takes its results geometry from xY.VY(1).mat and reads data by
     % voxel index. Orient the scan descriptors before estimation so mask,
     % betas, contrasts and the glass brain all use the same rigid frame.

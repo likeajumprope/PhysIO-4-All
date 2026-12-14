@@ -147,6 +147,49 @@ $env:MATLAB_JAVA = 'C:\Users\kasperla\TEMP\physio4all\runtimes\jdk-17.0.21.1+2-j
 Start-Process 'C:\Program Files\MATLAB\R2026b\bin\matlab.exe' -WindowStyle Hidden -ArgumentList '-wait -batch "addpath(''C:/path/to/PhysIO-4-All''); physio4all_run_ohbm_abstract" -logfile "C:\Users\kasperla\TEMP\physio4all\ohbm_background.log"'
 ```
 
+### tSNR gains over motion and other physiological regressors
+
+GLM recipes `glm-001` (80% masking) and `glm-002` (20% masking) set
+`runtime.maxMemoryBytes = 2^32` (4 GiB) and `runtime.residualsInMemory = true`.
+These temporarily set SPM's `stats.maxmem` and `stats.resmem` during fitting;
+the previous session defaults are restored afterward. `maxmem` controls fitting
+chunk size, not total MATLAB RAM. `resmem` keeps standardized residual images
+for smoothness estimation in RAM rather than temporary disk files. These
+execution preferences do not invalidate compatible existing fits.
+
+The OHBM runner accepts `GLM="glm-002", Assess="assess-003"`; use a separate
+`OutputRoot` for the new study report. Changing the masking threshold requires
+new fitting and assessment, while preprocessing and regressors can be reused.
+
+`assess-003` uses PhysIO's contrast-adjusted tSNR calculation with named,
+model-dependent correction sets. It reuses the existing fit and computes
+each required tSNR state once. With M=motion, R=available recording regressors
+(RETROICOR/HRV/RVT), and A=aCompCor, it exports:
+
+| Model type | tSNR numerator / denominator correction sets |
+| --- | --- |
+| Recordings (001, 004–006) | (M+R) / M |
+| aCompCor (002–003) | (M+A) / M |
+| Combined (007) | (M+R) / M; (M+A) / M; (M+R+A) / M; (M+R+A) / (M+R); (M+R+A) / (M+A) |
+
+```matlab
+results = physio4all_run("fastfmri", Subject="sub-01", Run=1, ...
+    Model="model-007", Assess="assess-003", Stages="assess_physio", ...
+    DataRoot="C:\Users\kasperla\TEMP\physio4all\data", ...
+    WorkRoot="C:\Users\kasperla\TEMP\physio4all\work", ...
+    DerivativesRoot="C:\Users\kasperla\TEMP\physio4all\derivatives");
+```
+
+Compatible preprocessing, regressor generation and GLM estimation are reused.
+The new assessment folder contains the usual F reports, each corrected tSNR
+map, ratio maps, percent-gain maps (`100*(ratio-1)`), and CSV/JSON descriptions
+of numerator/denominator sets and column indices. It preserves the existing
+`assess-001`/`assess-002` outputs and their raw-reference definitions.
+All states within a fit share its SPM filtering, whitening and analysis mask;
+reduced-model covariance is not re-estimated. These are descriptive tSNR gains,
+not model-complexity-corrected performance scores. The column selection and
+pair list depend on model type, while the computation belongs to assessment.
+
 ## Run an Example
 
 ```matlab
