@@ -192,6 +192,44 @@ pair list depend on model type, while the computation belongs to assessment.
 
 ## Run an Example
 
+To discard initial stored volumes consistently throughout the pipeline:
+
+```matlab
+results = physio4all_run("fastfmri", Subject="sub-01", Run=1, ...
+    DummyVolumes=62, QuickCheck=true, QuickCheckVolumes=100, ...
+    DataRoot="C:\Users\kasperla\TEMP\physio4all\data", ...
+    WorkRoot="C:\Users\kasperla\TEMP\physio4all\work", ...
+    DerivativesRoot="C:\Users\kasperla\TEMP\physio4all\derivatives");
+```
+
+This processes source volumes 63–162 (one-based). At TR=0.227 s,
+62 volumes correspond to 14.074 s. `QuickCheckVolumes` counts retained volumes,
+capped at the available remainder. Set `QuickCheck=false` to process all
+remaining volumes, or `Stages="preprocess"` for a realignment-only comparison.
+`DummyVolumes` counts volumes present in the raw NIfTI, not preparation scans
+already omitted by the scanner. Outputs have a distinct `_dummy-0062` run
+suffix. The default zero preserves existing outputs; `QuickCheckDummyVolumes`
+remains a compatibility alias when `QuickCheck=true` (the counts are not added).
+
+PhysIO creates recording, motion and aCompCor regressors together for the retained
+images; no regressor rows are cropped or concatenated afterward. For fastfmri
+(BIDS without scan triggers), `DummyVolumes*TR` is added to
+`log_files.relative_start_acquisition`, on top of the physiological JSON's
+`StartTime` alignment. Nominal timing with `align_scan='first'` starts at that
+new origin. For Siemens Tics, `Nprep` selects the retained recorded scan events
+while preserving their clock alignment; BIDS with triggers uses `Ndummies`.
+`Nscans` always counts retained images, matching the motion file and aCompCor
+input. The source volume range and nominal offset are recorded in the pipeline
+results, and PhysIO saves its effective timing parameters. Original recording
+files are retained for preprocessing and QC. Task events, if introduced later,
+must also be referenced to the retained acquisition start.
+
+The OHBM runner accepts `Examples="fastfmri", DummyVolumes=62`; use a separate
+`OutputRoot` to preserve its previous summary tables. The study script exposes a
+per-dataset `studySelection.DummyVolumes` column. Defaults remain zero. The
+paper's 14-second exclusion was for spectral analysis; the optimal realignment
+exclusion still requires full-run QC.
+
 ```matlab
 physio4all_setup
 results = physio4all_run("fastfmri", ...
@@ -304,9 +342,9 @@ results = physio4all_run("fastfmri", Model="model-002", QuickCheck=true, ...
 Quick-check outputs use a separate `run-01_quickcheck-0100/` namespace,
 including their logs, images, regressors, GLMs, and assessments. Realignment
 and smoothing only process the excerpt. T1 segmentation still processes
-the full anatomical image. Recorded physiology is synchronized against the
-complete acquisition before selecting the first N scan rows, so end-aligned
-recordings stay aligned. These short runs check execution; their statistics
+the full anatomical image. PhysIO's timing settings identify the retained
+acquisition window and generate all regressor blocks for it directly.
+These short runs check execution; their statistics
 and estimated PCA components are not a substitute for full-run analysis.
 
 `OverwriteFrom="none"` is the default. Models with identical BOLD inputs,

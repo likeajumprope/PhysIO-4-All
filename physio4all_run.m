@@ -6,10 +6,13 @@ function results = physio4all_run(exampleID, options)
 %       Subject="sub-01", Run=1)
 %   results = physio4all_run("fastfmri", Model="model-002", QuickCheck=true)
 %   Select Preproc="preproc-001", GLM="glm-001", and Assess="assess-001"
-%   independently of Model. QuickCheck processes the first 100 volumes in
-%   a separate quick-check output folder.
-%   QuickCheckVolumes changes this limit. OverwriteFrom="none" reuses
-%   compatible outputs. Select a stage to force it and subsequent stages
+%   independently of Model. DummyVolumes discards initial stored volumes
+%   before preprocessing and configures the retained timing inside PhysIO.
+%   QuickCheck retains up to QuickCheckVolumes (default 100) AFTER discarding
+%   dummy volumes, in a separate output folder. QuickCheckDummyVolumes is a
+%   compatibility alias for DummyVolumes when QuickCheck=true.
+%   OverwriteFrom="none" reuses compatible outputs. Select a stage to force it
+%   and subsequent stages
 %   within the requested pipeline; "all" is an alias for "preprocess".
 %   NormalizeMaps=true exports 3-D assessment maps on the SPM MNI grid.
 %
@@ -31,6 +34,8 @@ arguments
     options.OverwriteFrom {mustBeTextScalar} = "none"
     options.QuickCheck (1,1) logical = false
     options.QuickCheckVolumes (1,1) double {mustBeInteger, mustBePositive, mustBeFinite} = 100
+    options.DummyVolumes (1,1) double {mustBeInteger, mustBeNonnegative, mustBeFinite} = 0
+    options.QuickCheckDummyVolumes (1,1) double {mustBeInteger, mustBeNonnegative, mustBeFinite} = 0
     options.EnableDiary (1,1) logical = true
     options.LogFile {mustBeTextScalar} = ""
     options.ComputeTsnrGains (1,1) logical

@@ -17,12 +17,25 @@ arguments
     options.OverwriteFrom {mustBeTextScalar} = "none"
     options.QuickCheck (1,1) logical = false
     options.QuickCheckVolumes (1,1) double {mustBeInteger, mustBePositive, mustBeFinite} = 100
+    options.DummyVolumes (1,1) double {mustBeInteger, mustBeNonnegative, mustBeFinite} = 0
+    options.QuickCheckDummyVolumes (1,1) double {mustBeInteger, mustBeNonnegative, mustBeFinite} = 0
     options.EnableDiary (1,1) logical = true
     options.LogFile {mustBeTextScalar} = ""
     options.ComputeTsnrGains (1,1) logical
     options.NormalizeMaps (1,1) logical = false
     options.Verbose (1,1) logical = true
 end
+
+if options.QuickCheckDummyVolumes>0 && ~options.QuickCheck
+    error("physio4all:QuickCheckDummyVolumes", ...
+        "QuickCheckDummyVolumes requires QuickCheck=true; use DummyVolumes for full runs.");
+end
+if options.DummyVolumes>0 && options.QuickCheckDummyVolumes>0 && ...
+        options.DummyVolumes~=options.QuickCheckDummyVolumes
+    error("physio4all:ConflictingDummyVolumes", ...
+        "DummyVolumes and QuickCheckDummyVolumes must agree when both are supplied.");
+end
+dummyVolumes = max(options.DummyVolumes,options.QuickCheckDummyVolumes);
 
 example = physio4all.get_example(exampleID);
 model = physio4all.get_model(example, options.Model);
@@ -42,6 +55,9 @@ derivativesRoot = resolveRoot( ...
 runLabel = sprintf("run-%02d", options.Run);
 if options.QuickCheck
     runLabel = string(runLabel) + sprintf("_quickcheck-%04d", options.QuickCheckVolumes);
+end
+if dummyVolumes>0
+    runLabel = string(runLabel) + sprintf("_dummy-%04d",dummyVolumes);
 end
 preprocID = example.preprocessing.id;
 physioID = preprocID + "_" + model.id;
@@ -92,9 +108,8 @@ initializeDependencies(example.repoRoot);
 
 runInfo = physio4all.resolve_files( ...
     example, subjectID, options.Run, dataRoot);
-if options.QuickCheck
-    runInfo.nVolumes = min(runInfo.fullNVolumes, options.QuickCheckVolumes);
-end
+runInfo = physio4all.select_volume_window(runInfo,dummyVolumes, ...
+    QuickCheck=options.QuickCheck,QuickCheckVolumes=options.QuickCheckVolumes);
 if options.Verbose
     fprintf("\n=== PhysIO-4-All: %s / %s / %s ===\n", ...
         example.id, subjectID, runLabel);
@@ -103,12 +118,18 @@ if options.Verbose
     fprintf("Volumes: %d, TR: %.3f s, physical/PhysIO slices: %d/%d\n", ...
         runInfo.nVolumes, runInfo.repetitionTime, ...
         runInfo.nSlices, runInfo.physioNSlices);
+    fprintf("Source volumes: %d-%d of %d; discarded: %d (%.6f s)\n", ...
+        runInfo.firstVolume, runInfo.lastVolume, runInfo.fullNVolumes, ...
+        runInfo.dummyVolumes, runInfo.scanStartOffsetSeconds);
 end
 
 if plan.required(1)
     preprocInputs.bold = physio4all.input_signature(runInfo.boldFile, runInfo.datasetRoot);
     preprocInputs.json = physio4all.input_signature(runInfo.boldJsonFile, runInfo.datasetRoot);
     preprocInputs.nVolumes = runInfo.nVolumes;
+    if dummyVolumes>0
+        preprocInputs.firstVolume = runInfo.firstVolume;
+    end
     preprocInputs.spm = string(spm('Version'));
     preprocessOutputs = physio4all.run_stage(preprocessFolder, example.preprocessing, ...
         preprocInputs, plan.overwrite(1), @(force) physio4all.preprocess( ...
@@ -124,6 +145,14 @@ if plan.required(2)
     physioSignature.respiration = physio4all.input_signature(runInfo.respirationFile, runInfo.datasetRoot);
     physioSignature.timing = physio4all.input_signature(runInfo.scanTimingFile, runInfo.datasetRoot);
     physioSignature.preprocessing = physio4all.input_signature(preprocessOutputs.checkpointFile);
+    if runInfo.nVolumes<runInfo.fullNVolumes && ...
+            ismember(example.physio.method,["recordings","recordings+acompcor"])
+        physioSignature.windowTiming = "physio-native-v1";
+    end
+    if dummyVolumes>0
+        physioSignature.firstVolume = runInfo.firstVolume;
+        physioSignature.nVolumes = runInfo.nVolumes;
+    end
     if ismember(example.physio.method, ["acompcor", "recordings+acompcor"])
         % Replacing the anatomical inputs also invalidates a cached PCA fit.
         anatomy = preprocessOutputs.anatomy;
@@ -174,6 +203,13 @@ results.quickCheck.enabled = options.QuickCheck;
 results.quickCheck.requestedVolumes = options.QuickCheckVolumes;
 results.quickCheck.processedVolumes = runInfo.nVolumes;
 results.quickCheck.fullRunVolumes = runInfo.fullNVolumes;
+results.quickCheck.discardedVolumes = dummyVolumes;
+results.quickCheck.firstSourceVolume = runInfo.firstVolume;
+results.quickCheck.lastSourceVolume = runInfo.lastVolume;
+results.volumeSelection.discardedVolumes = dummyVolumes;
+results.volumeSelection.firstSourceVolume = runInfo.firstVolume;
+results.volumeSelection.lastSourceVolume = runInfo.lastVolume;
+results.volumeSelection.onsetOffsetSeconds = runInfo.scanStartOffsetSeconds;
 if exist("preprocessOutputs", "var")
     results.preprocess = preprocessOutputs;
 end

@@ -19,6 +19,12 @@ fprintf(fid, '<h1>%s %s run-%02d %s</h1><p>Human QC pending. Inspect peak detect
 fprintf(fid, '<p><a href="%s">Original PhysIO outputs and editable figures</a></p>', fileURL(result.physio.outputFolder));
 saved = load(result.physio.physioFile, 'physio');
 physio = saved.physio;
+if isfield(result,'volumeSelection')
+    selection = result.volumeSelection;
+    fprintf(fid, '<p>Retained source volumes %d-%d; discarded %d stored volumes (nominal offset %.6f s). PhysIO synchronizes the retained acquisition before creating recording, aCompCor and motion regressors together.</p>', ...
+        selection.firstSourceVolume,selection.lastSourceVolume, ...
+        selection.discardedVolumes,selection.onsetOffsetSeconds);
+end
 if isfield(physio, 'ons_secs') && isfield(physio.ons_secs, 'cpulse') && ...
         numel(physio.ons_secs.cpulse) > 1
     peak = physio.ons_secs.cpulse(:);

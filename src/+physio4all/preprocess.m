@@ -42,6 +42,9 @@ derivativeOutputs = expectedDerivativeOutputs( ...
 signature.bold = physio4all.input_signature(runInfo.boldFile, runInfo.datasetRoot);
 signature.json = physio4all.input_signature(runInfo.boldJsonFile, runInfo.datasetRoot);
 signature.nVolumes = runInfo.nVolumes;
+firstVolume = 1;
+if isfield(runInfo,'firstVolume'), firstVolume = runInfo.firstVolume; end
+if firstVolume>1, signature.firstVolume = firstVolume; end
 signature.settings = example.preprocessing;
 signature.smoothingFwhm = options.SmoothingFwhm;
 if isComplete(derivativeOutputs, options.SmoothingFwhm, signature)
@@ -54,13 +57,7 @@ if isComplete(derivativeOutputs, options.SmoothingFwhm, signature)
 end
 
 if ~isfile(workingBoldFile)
-    if runInfo.nVolumes < runInfo.fullNVolumes
-        scans = arrayfun(@(k) sprintf('%s,%d', runInfo.boldFile, k), ...
-            (1:runInfo.nVolumes)', UniformOutput=false);
-        spm_file_merge(char(scans), char(workingBoldFile), 0, runInfo.repetitionTime);
-    else
-        copyfile(runInfo.boldFile, workingBoldFile);
-    end
+    physio4all.copy_bold_window(runInfo,workingBoldFile,firstVolume);
 end
 if ~isfile(workingJsonFile)
     copyfile(runInfo.boldJsonFile, workingJsonFile);

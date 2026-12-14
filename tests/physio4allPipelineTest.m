@@ -18,6 +18,97 @@ classdef physio4allPipelineTest < matlab.unittest.TestCase
     end
 
     methods (Test)
+        function testDummyVolumeWindowCopiesCorrectFrames(testCase)
+            fixture = testCase.createDatasetFixture();
+            run = physio4all.resolve_files(fixture.Example,"sub-46",1,fixture.DataRoot);
+            input = repmat(reshape(single([10 20 30]),1,1,1,3),[2 2 4 1]);
+            niftiwrite(input,run.boldFile);
+            destination = fullfile(fixture.Root,'selected.nii');
+            run.nVolumes = 2;
+            physio4all.copy_bold_window(run,destination,2);
+            testCase.verifyEqual(niftiread(destination),input(:,:,:,2:3));
+            testCase.verifyEqual(niftiread(run.boldFile),input);
+            testCase.verifyError(@() physio4all.copy_bold_window(run,destination,3), ...
+                'physio4all:InvalidVolumeWindow');
+        end
+
+        function testDummyVolumeAliasRejectsConflictingCounts(testCase)
+            testCase.verifyError(@() physio4all_run("fastfmri", ...
+                QuickCheck=true,DummyVolumes=62,QuickCheckDummyVolumes=14,EnableDiary=false), ...
+                'physio4all:ConflictingDummyVolumes');
+            testCase.verifyError(@() physio4all_run("fastfmri", ...
+                QuickCheck=false,QuickCheckDummyVolumes=62,Stages="preprocess",EnableDiary=false), ...
+                'physio4all:QuickCheckDummyVolumes');
+        end
+
+        function testDummyVolumesSelectFullAndQuickWindows(testCase)
+            source = struct('fullNVolumes',2247,'repetitionTime',.227);
+            full = physio4all.select_volume_window(source,62);
+            quick = physio4all.select_volume_window(source,62,QuickCheck=true);
+            zero = physio4all.select_volume_window(source);
+            remainder = physio4all.select_volume_window(source,2200,QuickCheck=true);
+            testCase.verifyEqual([full.firstVolume full.lastVolume full.nVolumes],[63 2247 2185]);
+            testCase.verifyEqual([quick.firstVolume quick.lastVolume quick.nVolumes],[63 162 100]);
+            testCase.verifyEqual([zero.firstVolume zero.lastVolume zero.nVolumes],[1 2247 2247]);
+            testCase.verifyEqual(remainder.nVolumes,47);
+            testCase.verifyEqual(full.scanStartOffsetSeconds,14.074,AbsTol=1e-12);
+            testCase.verifyError(@() physio4all.select_volume_window(source,2247), ...
+                'physio4all:NoRetainedVolumes');
+        end
+
+        function testBidsWindowUsesOffsetWithModelsStillEnabled(testCase)
+            [batch,run] = testCase.createWindowBatch();
+            batch.log_files.vendor = 'BIDS';
+            batch.log_files.relative_start_acquisition = 2;
+            writelines(jsonencode(struct('StartTime',-5, ...
+                'Columns',{{'cardiac','respiratory'}})),run.scanTimingFile);
+            selected = physio4all.configure_physio_window(batch,run);
+            testCase.verifyEqual(selected.log_files.relative_start_acquisition,3.25);
+            testCase.verifyEqual(selected.log_files.align_scan,'first');
+            testCase.verifyTrue(isfield(selected.scan_timing.sync,'nominal'));
+            testCase.verifyEqual(selected.scan_timing.sqpar.Nscans,2);
+            testCase.verifyEqual(selected.scan_timing.sqpar.Nprep,0);
+            testCase.verifyEqual(selected.scan_timing.sqpar.Ndummies,0);
+            testCase.verifyEqual(selected.model,batch.model);
+        end
+
+        function testTicsWindowSelectsEventsWithoutClockShift(testCase)
+            [batch,run] = testCase.createWindowBatch();
+            writelines("NumVolumes = 5",run.scanTimingFile);
+            selected = physio4all.configure_physio_window(batch,run);
+            % Two extra logged volumes precede the source run; discard one more.
+            testCase.verifyEqual(selected.scan_timing.sqpar.Nprep,3);
+            testCase.verifyEqual(selected.scan_timing.sqpar.Nscans,2);
+            testCase.verifyEqual(selected.scan_timing.sqpar.Ndummies,0);
+            testCase.verifyEqual(selected.log_files,batch.log_files);
+            testCase.verifyEqual(selected.model,batch.model);
+            testCase.verifyEqual(selected.scan_timing.sync,batch.scan_timing.sync);
+        end
+
+        function testBidsTriggersUsePhysioDummyEvents(testCase)
+            [batch,run] = testCase.createWindowBatch();
+            batch.log_files.vendor = 'BIDS';
+            writelines(jsonencode(struct('Columns',{{'cardiac','respiratory','trigger'}})), ...
+                run.scanTimingFile);
+            selected = physio4all.configure_physio_window(batch,run);
+            testCase.verifyEqual(selected.scan_timing.sqpar.Ndummies,1);
+            testCase.verifyEqual(selected.scan_timing.sqpar.Nprep,0);
+            testCase.verifyEqual(selected.log_files.relative_start_acquisition,0);
+            testCase.verifyEqual(selected.scan_timing.sync,batch.scan_timing.sync);
+        end
+
+        function testFullAcquisitionKeepsExistingPhysioTiming(testCase)
+            [batch,run] = testCase.createWindowBatch();
+            run = physio4all.select_volume_window(run,0);
+            testCase.verifyEqual(physio4all.configure_physio_window(batch,run),batch);
+        end
+
+        function testTicsWindowRejectsMissingVolumeMetadata(testCase)
+            [batch,run] = testCase.createWindowBatch();
+            testCase.verifyError(@() physio4all.configure_physio_window(batch,run), ...
+                'physio4all:ScanTimingVolumeCount');
+        end
+
         function testGlmMemorySettingsAreScoped(testCase)
             config = physio4all.get_config(testCase.RepoRoot,"glm","glm-001");
             previousMax = spm_get_defaults('stats.maxmem');
@@ -441,6 +532,18 @@ classdef physio4allPipelineTest < matlab.unittest.TestCase
     end
 
     methods (Access = private)
+        function [batch,run] = createWindowBatch(testCase)
+            fixture = testCase.createDatasetFixture();
+            example = physio4all.configure_model(fixture.Example, ...
+                physio4all.get_model(fixture.Example,"model-007"));
+            run = physio4all.resolve_files(example,"sub-46",1,fixture.DataRoot);
+            preprocessing = struct('motionFile',"rp.nii.txt", ...
+                'realignedBoldFile',run.boldFile,'noiseRoiFiles',["wm.nii";"csf.nii"]);
+            fullBatch = physio4all.build_physio_batch(run,preprocessing,example,fixture.Root);
+            batch = fullBatch{1}.spm.tools.physio;
+            run = physio4all.select_volume_window(run,1);
+        end
+
         function fixture = createDatasetFixture(testCase)
             example = physio4all.get_example("brainhack23");
             fixture.Example = physio4all.configure_model(example, physio4all.get_model(example));

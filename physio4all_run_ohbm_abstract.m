@@ -5,6 +5,8 @@ function studyJobs = physio4all_run_ohbm_abstract(options)
 %   All include six motion regressors. No task regressors are fitted.
 %   physio4all_run_ohbm_abstract(PlanOnly=true) only displays the six jobs.
 %   physio4all_run_ohbm_abstract(Examples="fastfmri") processes one dataset.
+%   DummyVolumes=62 discards 62 stored volumes before all pipeline stages.
+%   Use Examples="fastfmri" to apply this count only to that dataset.
 %   GLM="glm-002" uses 20% masking (glm-001 retains the original 80%).
 %   Assess="assess-003" exports motion-relative and conditional tSNR gains.
 %   Use a separate OutputRoot for concurrent jobs from different datasets.
@@ -28,6 +30,7 @@ arguments
     options.OutputRoot (1,1) string = "C:\Users\kasperla\TEMP\physio4all\ohbm_abstract"
     options.GLM (1,1) string = "glm-001"
     options.Assess (1,1) string = ""
+    options.DummyVolumes (1,1) double {mustBeInteger,mustBeNonnegative,mustBeFinite} = 0
 end
 
 studyJobs = table(repelem(["brainstemfmri"; "fastfmri"], 3), ...
@@ -40,6 +43,7 @@ if strlength(options.Assess)>0
     studyJobs.Assess(:) = options.Assess;
 end
 studyJobs.GLM = repmat(options.GLM,height(studyJobs),1);
+studyJobs.DummyVolumes = repmat(options.DummyVolumes,height(studyJobs),1);
 nJobs = height(studyJobs);
 disp(studyJobs);
 if options.PlanOnly
@@ -94,11 +98,15 @@ for jobIndex = 1:height(studyJobs)
             'Preproc', "preproc-001", 'GLM', job.GLM, 'Assess', job.Assess, ...
             'DataRoot', options.DataRoot, 'WorkRoot', options.WorkRoot, ...
             'DerivativesRoot', options.DerivativesRoot, 'QuickCheck', false, ...
+            'DummyVolumes', job.DummyVolumes, ...
             'OverwriteFrom', "none", 'EnableDiary', true, ...
             'ComputeTsnrGains', true, 'Verbose', true };
         prepared = physio4all_run(job.Example, args{:}, Stages="compute_physio");
-        qcFolder = fullfile(options.OutputRoot, "qc", ...
-            job.Example + "_" + job.Subject + "_run-01", job.Model);
+        qcRun = job.Example + "_" + job.Subject + "_run-01";
+        if job.DummyVolumes>0
+            qcRun = qcRun + sprintf('_dummy-%04d',job.DummyVolumes);
+        end
+        qcFolder = fullfile(options.OutputRoot, "qc", qcRun, job.Model);
         physio4all.export_qc(prepared, qcFolder);
         studyJobs.QCFolder(jobIndex) = qcFolder;
         studyJobs.Status(jobIndex) = "fitting";
@@ -108,7 +116,8 @@ for jobIndex = 1:height(studyJobs)
         reg = readmatrix(result.physio.regressorsFile);
         fitted = load(result.glm.spmFile, 'SPM');
         SPM = fitted.SPM;
-        assert(size(reg,1) == result.runInfo.fullNVolumes, 'Expected full-run regressors.');
+        assert(size(reg,1) == result.runInfo.fullNVolumes-job.DummyVolumes, ...
+            'Expected one regressor row per retained volume.');
         studyJobs.Volumes(jobIndex) = size(reg,1);
         studyJobs.Regressors(jobIndex) = size(reg,2);
         studyJobs.DesignRank(jobIndex) = rank(SPM.xX.X);
@@ -159,9 +168,9 @@ fprintf('\nAll requested OHBM analyses completed. QC still requires human review
         closeFile = onCleanup(@() fclose(fid));
         fprintf(fid, '<!doctype html><meta charset="utf-8"><title>OHBM analysis and QC</title>');
         fprintf(fid, '<h1>OHBM analysis and QC</h1><p>Updated %s. Refresh for progress.</p>', string(datetime('now')));
-        fprintf(fid, '<p>Full runs; models 001 (recordings), 002 (aCompCor), 007 (both), all with motion. Human QC is pending.</p>');
+        fprintf(fid, '<p>Full runs after discarding %d initial stored volumes; models 001 (recordings), 002 (aCompCor), 007 (both), all with motion. Human QC is pending.</p>', options.DummyVolumes);
         fprintf(fid, '<p>Figure columns: 001 All Phys; 002 Noise Rois; 007 Recordings; 007 Noise Rois. F maps test conditional effects, not variance explained.</p>');
-        fprintf(fid, '<p>Assessment previews: p&lt;0.001 uncorrected, extent 0. tSNR gains are relative to raw data, not incremental effects.</p>');
+        fprintf(fid, '<p>Assessment previews: p&lt;0.001 uncorrected, extent 0. tSNR comparisons follow the assessment preset; assess-003 includes gains relative to motion and conditional gains from adding recording or aCompCor regressors.</p>');
         fprintf(fid, '<p><a href="status.csv">Status CSV</a> | <a href="figure2_inputs.csv">F maps and degrees of freedom</a></p>');
         for k = 1:height(studyJobs)
             fprintf(fid, '<h2>%s %s %s: %s</h2>', studyJobs.Example(k), ...

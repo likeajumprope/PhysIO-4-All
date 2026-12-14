@@ -135,4 +135,9 @@ if ismember(settings.method, ["acompcor", "recordings+acompcor"])
     matlabbatch{1}.spm.tools.physio = batch;
 end
 
+if ismember(settings.method,["recordings","recordings+acompcor"])
+    matlabbatch{1}.spm.tools.physio = physio4all.configure_physio_window( ...
+        matlabbatch{1}.spm.tools.physio,runInfo);
+end
+
 end
