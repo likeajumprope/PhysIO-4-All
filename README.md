@@ -389,6 +389,21 @@ estimated MNI origin stays at zero. The matrix is available as
 
 SPM uses this rigid frame for the fitted first-level maps, peak coordinates,
 and glass-brain display. `anatomy.displayMean` is the matching report background.
+When a T1w is available, `anatomy.displayT1` is a full-resolution bias-corrected
+structural underlay in the same display frame. Select this file in SPM Results
+under **overlays > sections**. It is exported automatically as
+`coreg/<key>_display_T1w.nii`, with both NIfTI sform and qform updated and no
+voxel interpolation. The transform is
+`boldToDisplay * sourceToBold * originalT1Affine`. The original T1w and
+`anatomy.alignedT1` remain in their original/native-BOLD frames respectively;
+the latter is for registration QC, not overlaying the reoriented GLM maps.
+Without a T1w, `anatomy.displayT1` is empty; use `anatomy.displayMean`.
+
+Resuming with `Stages="preprocess"` and `OverwriteFrom="none"` creates missing
+display exports while reusing completed preprocessing, segmentation and
+registration. Use the same dataset, subject, run, preprocessing ID, roots and
+`DummyVolumes` selection as the original analysis. No GLM refit is required.
+
 Each voxel keeps its acquired size and position relative to its neighbours.
 Peak locations are approximate. A short slab can fit inside the template
 outline at several different positions. In the ds004645 sub-01 quick check,

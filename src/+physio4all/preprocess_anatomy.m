@@ -45,21 +45,9 @@ rotation = u * diag([1 1 sign(det(u*v'))]) * v';
 origin = affine \ [0;0;0;1];
 anatomy.boldToDisplay = [rotation, -rotation*origin(1:3); 0 0 0 1];
 
-% The report background and SPM results must use the same mm coordinates.
-% Change a copy of the small mean image's header; no voxel interpolation.
-displayKey = physio4all.cache_key(anatomy.boldToDisplay);
-displayFolder = fullfile(preprocessing.outputFolder, "coreg");
-if ~isfolder(displayFolder)
-    mkdir(displayFolder);
-end
-anatomy.displayMean = fullfile(displayFolder, displayKey + "_mean.nii");
-if ~isfile(anatomy.displayMean)
-    pending = string(tempname(displayFolder)) + ".nii";
-    copyfile(preprocessing.meanBoldFile, pending);
-    mat = spm_get_space(char(pending));
-    spm_get_space(char(pending), anatomy.boldToDisplay * mat);
-    movefile(pending, anatomy.displayMean, 'f');
-end
+% Also runs after segmentation/registration reuse, so completed analyses
+% acquire missing display copies without repeating preprocessing or fitting.
+anatomy = physio4all.export_display_underlays(anatomy, preprocessing, overwrite);
 end
 
 function anatomy = segmentSource(anatomy, batch, folder, force)
