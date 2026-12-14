@@ -51,11 +51,15 @@ fprintf('  OpenNeuro subset: ds004808 snapshot 1.0.0\n');
 fprintf('  OSF physio logs: project td5kp\n');
 fprintf('  Subjects: %s\n\n', strjoin(cellstr(subjectLabels), ', '));
 
+% Some public participants have a T1w JSON sidecar but no T1w image.
+% Keep that image optional; the pipeline explicitly supports mean-BOLD
+% segmentation. Required BOLD and recording downloads must still succeed.
+optionalT1 = subjectLabels + "/anat/" + subjectLabels + "_run-01_T1w.nii";
 physio4all_download_openneuro_subset( ...
-    'ds004808', '1.0.0', destRoot, openNeuroFiles, false);
+    'ds004808', '1.0.0', destRoot, openNeuroFiles, false, optionalT1);
 downloadManifest(destRoot, osfFiles);
 
-fprintf('\n  Saved BrainHack example data under:\n    %s\n', destRoot);
+fprintf('\n  Saved brainstem fMRI example data under:\n    %s\n', destRoot);
 
 end
 

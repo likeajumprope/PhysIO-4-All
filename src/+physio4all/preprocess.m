@@ -1,6 +1,9 @@
 function outputs = preprocess(runInfo, example, workFolder, ...
         derivativeFolder, options)
 %PREPROCESS Copy raw BOLD data and run lightweight SPM preprocessing.
+%   Realignment estimates motion between volumes of this functional run.
+%   Keep its unsmoothed series for tissue PCA and its mean as the anatomical
+%   registration target or segmentation source when there is no T1w.
 
 arguments
     runInfo (1,1) struct
@@ -36,15 +39,25 @@ meanBoldFile = fullfile(workFolder, "mean" + boldName + boldExtension);
 
 derivativeOutputs = expectedDerivativeOutputs( ...
     derivativeFolder, boldName, boldExtension, options.SmoothingFwhm);
-if isComplete(derivativeOutputs, options.SmoothingFwhm)
+signature.bold = physio4all.input_signature(runInfo.boldFile, runInfo.datasetRoot);
+signature.json = physio4all.input_signature(runInfo.boldJsonFile, runInfo.datasetRoot);
+signature.nVolumes = runInfo.nVolumes;
+firstVolume = 1;
+if isfield(runInfo,'firstVolume'), firstVolume = runInfo.firstVolume; end
+if firstVolume>1, signature.firstVolume = firstVolume; end
+signature.settings = example.preprocessing;
+signature.smoothingFwhm = options.SmoothingFwhm;
+if isComplete(derivativeOutputs, options.SmoothingFwhm, signature)
+    fprintf('Reusing preprocessing: %s\n', derivativeFolder);
     outputs = derivativeOutputs;
     outputs.workFolder = workFolder;
     outputs.workingBoldFile = string(runInfo.boldFile);
+    outputs.reused = true;
     return
 end
 
 if ~isfile(workingBoldFile)
-    copyfile(runInfo.boldFile, workingBoldFile);
+    physio4all.copy_bold_window(runInfo,workingBoldFile,firstVolume);
 end
 if ~isfile(workingJsonFile)
     copyfile(runInfo.boldJsonFile, workingJsonFile);
@@ -75,9 +88,12 @@ outputs = derivativeOutputs;
 outputs.workingBoldFile = string(workingBoldFile);
 outputs.workFolder = workFolder;
 outputs.glmBoldFile = derivativeOutputs.glmBoldFile;
+outputs.reused = false;
 
 checkpoint.runInfo = runInfo;
 checkpoint.smoothingFwhm = options.SmoothingFwhm;
+checkpoint.settings = example.preprocessing;
+checkpoint.signature = signature;
 checkpoint.completedAt = datetime("now");
 checkpoint.stage = "preprocess";
 spm_jsonwrite(char(derivativeOutputs.checkpointFile), checkpoint, ...
@@ -119,12 +135,23 @@ else
 end
 end
 
-function tf = isComplete(outputs, smoothingFwhm)
+function tf = isComplete(outputs, smoothingFwhm, signature)
 requiredFiles = [ ...
     outputs.realignedBoldFile, outputs.motionFile, ...
     outputs.meanBoldFile, outputs.boldJsonFile, outputs.checkpointFile];
 if any(smoothingFwhm > 0)
     requiredFiles(end + 1) = outputs.smoothedBoldFile;
+end
+% Check provenance even when a missing image will need to be restored.
+% Other files in the folder may otherwise belong to different settings.
+if isfile(outputs.checkpointFile)
+    checkpoint = jsondecode(fileread(outputs.checkpointFile));
+    if ~isfield(checkpoint, "signature") || ...
+            ~isequal(jsonencode(checkpoint.signature), jsonencode(signature))
+        error("physio4all:PreprocessingCacheMismatch", ...
+            "Preprocessing inputs/settings differ or provenance is missing. " + ...
+            "Use a fresh output folder or OverwriteFrom=""preprocess"" in the pipeline.");
+    end
 end
 tf = all(isfile(requiredFiles));
 end

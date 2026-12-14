@@ -22,13 +22,57 @@ physioFile = fullfile(outputFolder, "physio.mat");
 regressorsFile = fullfile(outputFolder, "multiple_regressors.txt");
 
 if ~isfile(physioFile) || ~isfile(regressorsFile)
+    usesTissues = ismember(example.physio.method, ["acompcor", "recordings+acompcor"]);
+    if usesTissues
+        sharedMasks = physio4all.prepare_noise_rois(preprocessOutputs, example.physio);
+        % PhysIO writes its final ROIs beside its input masks and names PCA
+        % loading maps after them. Keep these diagnostics analysis-specific.
+        roiFolder = fullfile(outputFolder, "noise_rois");
+        if ~isfolder(roiFolder)
+            mkdir(roiFolder);
+        end
+        prefix = physio4all.cache_key(outputFolder);
+        preprocessOutputs.noiseRoiFiles = fullfile(roiFolder, prefix + ["_wm.nii"; "_csf.nii"]);
+        for tissue = 1:numel(sharedMasks)
+            copyfile(sharedMasks(tissue), preprocessOutputs.noiseRoiFiles(tissue));
+        end
+    end
     matlabbatch = physio4all.build_physio_batch( ...
         runInfo, preprocessOutputs, example, outputFolder);
     spm_jobman("run", matlabbatch);
+    if usesTissues
+        % PhysIO writes PCA loading maps beside its BOLD input. Move these
+        % diagnostics into the model output after each extraction.
+        moveNoiseLoadingMaps(preprocessOutputs, outputFolder);
+    end
+end
+regressors = readmatrix(regressorsFile);
+if size(regressors, 1) ~= runInfo.nVolumes || ...
+        any(~isfinite(regressors), "all")
+    error("physio4all:InvalidRegressors", ...
+        "PhysIO regressors must have one finite row per BOLD volume. " + ...
+        "Inspect the inputs and recompute with " + ...
+        "OverwriteFrom=""compute_physio"" in the pipeline.");
 end
 
 outputs.outputFolder = outputFolder;
 outputs.physioFile = string(physioFile);
 outputs.regressorsFile = string(regressorsFile);
 
+end
+
+function moveNoiseLoadingMaps(preprocessing, outputFolder)
+sourceFolder = fileparts(preprocessing.realignedBoldFile);
+destinationFolder = fullfile(outputFolder, "noise_rois");
+if ~isfolder(destinationFolder)
+    mkdir(destinationFolder);
+end
+for roiFile = reshape(string(preprocessing.noiseRoiFiles), 1, [])
+    [~, roiName] = fileparts(roiFile);
+    maps = dir(fullfile(sourceFolder, "pc*_scores_noiseROI_" + roiName + ".nii"));
+    for mapIndex = 1:numel(maps)
+        movefile(fullfile(maps(mapIndex).folder, maps(mapIndex).name), ...
+            fullfile(destinationFolder, maps(mapIndex).name), 'f');
+    end
+end
 end
