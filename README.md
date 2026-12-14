@@ -132,9 +132,13 @@ model 002 **Noise Rois**, and model 007 **Recordings**/**Noise Rois**
 the other block and motion. F statistics do not measure variance explained.
 
 QC is exported before fitting: beat-to-beat intervals and their CSV, final
-WM/CSF masks overlaid on mean BOLD, and PNG previews of the saved PhysIO
+WM/CSF masks overlaid on mean BOLD (linked sagittal/coronal/axial views and
+a native-slice montage), and PNG previews of the saved PhysIO
 figures. Original `.fig` files, NIfTI masks and PCA loading maps remain in
-the model's physiology folder. QC still requires human review. The runner
+the model's physiology folder. The report links the exact mean image and final
+mask files; orthogonal overlays are also saved as editable MATLAB figures.
+PhysIO verbosity level 2 shows ROI diagnostics interactively, while this export
+preserves the anatomical overlay in the report. QC still requires human review. The runner
 checks shared BOLD inputs, motion/recording regressors and aCompCor component
 spaces across the three models. Assessment previews use p<0.001 uncorrected;
 tSNR gains use raw data as their reference.

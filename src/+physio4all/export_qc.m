@@ -53,7 +53,10 @@ if isfolder(roiFolder)
         maskFiles(tissue) = fullfile(files.folder, files.name);
     end
     exportMaskPreview(result.preprocess.meanBoldFile, maskFiles, outputFolder);
-    fprintf(fid, '<h2>Final aCompCor masks</h2><p>WM cyan; CSF orange; native BOLD slice indices. These are the final noiseROI masks used by PhysIO, overlaid on the unsmoothed mean BOLD image.</p><img src="acompcor_masks.png">');
+    fprintf(fid, '<h2>Final aCompCor masks</h2><p>WM cyan; CSF orange. These are the final noiseROI masks used by PhysIO, overlaid on the unsmoothed mean BOLD image.</p>');
+    fprintf(fid, '<h3>Orthogonal anatomical views</h3><p>Linked sagittal, coronal and axial planes in the NIfTI world frame, with physical aspect ratios. Crosshairs mark the mask centroid. These coordinates are not necessarily MNI coordinates.</p><img src="acompcor_masks_orthogonal.png">');
+    fprintf(fid, '<p><a href="acompcor_masks_orthogonal.fig">Editable overlay figure</a> | <a href="%s">Mean BOLD underlay</a></p>',fileURL(result.preprocess.meanBoldFile));
+    fprintf(fid, '<h3>Coverage across native slices</h3><p>Native BOLD slice indices.</p><img src="acompcor_masks.png">');
     fprintf(fid, '<p><a href="mask_inventory.csv">Mask files and voxel counts</a> | <a href="%s">NIfTI masks and PCA loading maps</a></p>', fileURL(roiFolder));
 end
 
@@ -92,11 +95,12 @@ assert(~isempty(intensities), 'Mean BOLD has no positive finite intensities.');
 high = intensities(max(1,round(.99*numel(intensities))));
 background = max(0,min(1,background/high));
 background(~isfinite(background)) = 0;
+colors = [0 1 1; 1 .5 0];
+exportOrthogonalPreview(background,masks,reference,colors,counts,folder);
 fig = figure('Visible','off','Color','w','Position',[50 50 1500 1000]);
 releaseFigure = onCleanup(@() close(fig));
 tiledlayout(3,4,'TileSpacing','compact','Padding','compact');
 slices = unique(round(linspace(1,size(background,3),12)));
-colors = [0 1 1; 1 .5 0];
 for z = slices
     rgb = repmat(rot90(background(:,:,z)),1,1,3);
     for tissue = 1:2
@@ -111,6 +115,58 @@ for z = slices
 end
 sgtitle(sprintf('Final aCompCor masks: WM (cyan, %d voxels); CSF (orange, %d voxels)', counts));
 exportgraphics(fig,fullfile(folder,'acompcor_masks.png'),Resolution=150);
+end
+
+function exportOrthogonalPreview(background,masks,reference,colors,counts,folder)
+% Resample for display only; never change the analysis masks or image headers.
+[i,j,k] = ind2sub(reference.dim,find(any(masks,4)));
+centre = reference.mat * [mean(i);mean(j);mean(k);1];
+[i,j,k] = ndgrid([1 reference.dim(1)],[1 reference.dim(2)],[1 reference.dim(3)]);
+corners = reference.mat * [i(:)';j(:)';k(:)';ones(1,numel(i))];
+spacing = min(sqrt(sum(reference.mat(1:3,1:3).^2,1)));
+coordinates = cell(3,1);
+for dimension=1:3
+    limits = [min(corners(dimension,:)),max(corners(dimension,:))];
+    coordinates{dimension} = linspace(limits(1),limits(2), ...
+        max(2,ceil(diff(limits)/spacing)+1));
+end
+% Sagittal: y/z; coronal: x/z; axial: x/y. Positive world z/y is up.
+planes = [2 3 1;1 3 2;1 2 3];
+names = ["Sagittal","Coronal","Axial"];
+axisNames = ["x","y","z"];
+fig = figure('Visible','off','Color','w','Position',[50 50 1500 650]);
+releaseFigure = onCleanup(@() close(fig));
+layout = tiledlayout(fig,1,3,'TileSpacing','compact','Padding','compact');
+for view=1:3
+    horizontal = planes(view,1); vertical = planes(view,2); fixed = planes(view,3);
+    [u,v] = meshgrid(coordinates{horizontal},coordinates{vertical});
+    world = repmat(centre,1,numel(u));
+    world(horizontal,:) = u(:)'; world(vertical,:) = v(:)';
+    voxel = reference.mat \ world;
+    gray = reshape(interpn(background,voxel(1,:),voxel(2,:),voxel(3,:), ...
+        'linear',0),size(u));
+    rgb = repmat(gray,1,1,3);
+    for tissue=1:2
+        selected = reshape(interpn(double(masks(:,:,:,tissue)), ...
+            voxel(1,:),voxel(2,:),voxel(3,:),'nearest',0),size(u)) > .5;
+        for channel=1:3
+            colorPlane = rgb(:,:,channel);
+            colorPlane(selected) = .35*colorPlane(selected)+.65*colors(tissue,channel);
+            rgb(:,:,channel) = colorPlane;
+        end
+    end
+    ax = nexttile(layout);
+    image(ax,coordinates{horizontal},coordinates{vertical},rgb);
+    axis(ax,'image'); set(ax,'YDir','normal','Color','k');
+    if horizontal==1, set(ax,'XDir','reverse'); end % Radiological convention.
+    xline(ax,centre(horizontal),':w'); yline(ax,centre(vertical),':w');
+    xlabel(ax,axisNames(horizontal)+" (mm)"); ylabel(ax,axisNames(vertical)+" (mm)");
+    title(ax,sprintf('%s: %s = %.1f mm',names(view),axisNames(fixed),centre(fixed)));
+end
+title(layout,sprintf('Final aCompCor masks on mean BOLD | WM cyan (%d voxels), CSF orange (%d voxels)',counts));
+subtitle(layout,'NIfTI world coordinates; crosshair at mask centroid; radiological x-axis');
+exportgraphics(fig,fullfile(folder,'acompcor_masks_orthogonal.png'),Resolution=150);
+savefig(fig,fullfile(folder,'acompcor_masks_orthogonal.fig'));
 end
 
 function url = fileURL(filename)
